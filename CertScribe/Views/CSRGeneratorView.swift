@@ -23,6 +23,7 @@ struct CSRGeneratorView: View {
             .padding(24)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .padding(.bottom, 12)
         }
         .navigationTitle("Create CSR")
         .fileExporter(
@@ -115,25 +116,42 @@ struct CSRGeneratorView: View {
     }
 
     private var actionRow: some View {
-        HStack(spacing: 12) {
-            Button("Generate CSR") {
-                model.generate()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                generateAndClearButtons
+                generatingStatus
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.canGenerate)
-            .keyboardShortcut(.defaultAction)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    generateAndClearButtons
+                }
+                generatingStatus
+            }
+        }
+    }
 
-            Button("Clear") {
-                model.clear()
-            }
-            .disabled(model.isGenerating)
+    @ViewBuilder
+    private var generateAndClearButtons: some View {
+        Button("Generate CSR") {
+            model.generate()
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!model.canGenerate)
+        .keyboardShortcut(.defaultAction)
 
-            if model.isGenerating {
-                ProgressView()
-                    .controlSize(.small)
-                Text(model.keyAlgorithm == .rsa4096 ? "Generating RSA 4096 key…" : "Generating…")
-                    .foregroundStyle(.secondary)
-            }
+        Button("Clear") {
+            model.clear()
+        }
+        .disabled(model.isGenerating)
+    }
+
+    @ViewBuilder
+    private var generatingStatus: some View {
+        if model.isGenerating {
+            ProgressView()
+                .controlSize(.small)
+            Text(model.keyAlgorithm == .rsa4096 ? "Generating RSA 4096 key…" : "Generating…")
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -165,15 +183,12 @@ struct CSRGeneratorView: View {
                 .padding(8)
                 .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
 
-                HStack(spacing: 12) {
-                    Button(model.showsCopiedConfirmation ? "Copied" : "Copy CSR") {
-                        model.copyCSR()
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        csrResultButtons
                     }
-                    Button("Save CSR…") {
-                        model.beginCSRExport()
-                    }
-                    Button("Save Private Key…") {
-                        model.beginPrivateKeyExport()
+                    VStack(alignment: .leading, spacing: 8) {
+                        csrResultButtons
                     }
                 }
 
@@ -193,6 +208,19 @@ struct CSRGeneratorView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private var csrResultButtons: some View {
+        Button(model.showsCopiedConfirmation ? "Copied" : "Copy CSR") {
+            model.copyCSR()
+        }
+        Button("Save CSR…") {
+            model.beginCSRExport()
+        }
+        Button("Save Private Key…") {
+            model.beginPrivateKeyExport()
         }
     }
 

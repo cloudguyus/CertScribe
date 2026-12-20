@@ -312,14 +312,8 @@ final class ConverterModel {
     }
 
     private func loadFile(url: URL, ingest: (Data, String) -> Void) {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessing {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
         do {
-            let data = try Data(contentsOf: url)
+            let data = try SecurityScopedFile.read(url)
             ingest(data, url.lastPathComponent)
         } catch {
             errorMessage = error.localizedDescription

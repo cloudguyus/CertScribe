@@ -1,6 +1,7 @@
 import Foundation
 import Security
 
+/// Evaluates certificate trust with Security.framework on macOS and iPadOS.
 enum TrustEvaluator {
     static func evaluate(
         ders: [Data],

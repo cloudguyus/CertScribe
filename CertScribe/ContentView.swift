@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UniformTypeIdentifiers
+#endif
 
 struct ContentView: View {
     @Bindable var model: InspectorModel
@@ -6,8 +9,23 @@ struct ContentView: View {
     @State private var csrModel = CSRGeneratorModel()
     @State private var converterModel = ConverterModel()
     @State private var testCertModel = TestCertificateModel()
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #if os(iOS)
+    @State private var showsAbout = false
+    @State private var showsNotices = false
+    #endif
 
     var body: some View {
+        #if os(iOS)
+        NavigationStack {
+            rootContent
+        }
+        #else
+        rootContent
+        #endif
+    }
+
+    private var rootContent: some View {
         Group {
             switch mode {
             case .inspect:
@@ -23,18 +41,28 @@ struct ContentView: View {
                     .toolbar { testCertToolbar }
             }
         }
+        #if os(macOS)
         .frame(minWidth: 880, minHeight: 520)
+        #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Mode", selection: $mode) {
-                    ForEach(AppMode.allCases) { item in
-                        Text(item.title).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(minWidth: 360, idealWidth: 440, maxWidth: 520)
-                .help("Switch between inspecting a certificate, creating a CSR, converting a certificate, and generating a test certificate")
+                modePicker
             }
+            #if os(iOS)
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Button("About CertScribe") {
+                        showsAbout = true
+                    }
+                    Button("Open Source Notices") {
+                        showsNotices = true
+                    }
+                } label: {
+                    Image(systemName: "info.circle")
+                }
+                .help("About CertScribe and open source notices")
+            }
+            #endif
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard mode == .inspect, let url = urls.first else { return false }
@@ -59,6 +87,15 @@ struct ContentView: View {
         .onChange(of: model.openGeneration) { _, _ in
             mode = .inspect
         }
+        #if os(iOS)
+        .fileImporter(
+            isPresented: $model.showsFileImporter,
+            allowedContentTypes: [.data],
+            allowsMultipleSelection: false
+        ) { result in
+            model.finishImport(result)
+        }
+        #endif
         .sheet(isPresented: $model.showsPasswordPrompt, onDismiss: {
             model.cancelPasswordPrompt()
         }) {
@@ -68,6 +105,36 @@ struct ContentView: View {
                 onOpen: { model.submitPKCS12Password($0) },
                 onCancel: { model.cancelPasswordPrompt() }
             )
+        }
+        #if os(iOS)
+        .sheet(isPresented: $showsAbout) {
+            AboutView()
+        }
+        .sheet(isPresented: $showsNotices) {
+            NoticesView()
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var modePicker: some View {
+        let picker = Picker("Mode", selection: $mode) {
+            ForEach(AppMode.allCases) { item in
+                Text(item.title).tag(item)
+            }
+        }
+        .help("Switch between inspecting a certificate, creating a CSR, converting a certificate, and generating a test certificate")
+
+        if horizontalSizeClass == .compact {
+            picker.pickerStyle(.menu)
+        } else {
+            picker
+                .pickerStyle(.segmented)
+                #if os(macOS)
+                .frame(minWidth: 360, idealWidth: 440, maxWidth: 520)
+                #else
+                .frame(maxWidth: 520)
+                #endif
         }
     }
 
@@ -141,7 +208,7 @@ struct ContentView: View {
     }
 }
 
-/// Open and Copy stay at the trailing edge of the detail toolbar, clear of the title.
+/// Open, Copy, and Clear stay at the trailing edge of the detail toolbar, clear of the title.
 @MainActor
 struct InspectorToolbar: ToolbarContent {
     @Bindable var model: InspectorModel
@@ -163,6 +230,13 @@ struct InspectorToolbar: ToolbarContent {
             .keyboardShortcut("c")
             .disabled(model.showsRaw ? model.selectedField == nil : model.certificates.isEmpty)
             .help(model.showsRaw ? "Copy the selected field" : "Copy this certificate as -----BEGIN CERTIFICATE----- text")
+
+            if model.canClear {
+                Button("Clear", systemImage: "xmark.circle") {
+                    model.clear()
+                }
+                .help("Clear the inspector and return to the empty drop area")
+            }
         }
     }
 }

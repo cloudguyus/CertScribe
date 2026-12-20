@@ -30,6 +30,7 @@ struct TestCertificateView: View {
             .padding(24)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .padding(.bottom, 12)
         }
         .navigationTitle("Test Cert")
         .fileExporter(
@@ -183,25 +184,42 @@ struct TestCertificateView: View {
     }
 
     private var actionRow: some View {
-        HStack(spacing: 12) {
-            Button("Generate Certificate") {
-                model.generate()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                generateAndClearButtons
+                generatingStatus
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.canGenerate)
-            .keyboardShortcut(.defaultAction)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    generateAndClearButtons
+                }
+                generatingStatus
+            }
+        }
+    }
 
-            Button("Clear") {
-                model.clear()
-            }
-            .disabled(model.isGenerating)
+    @ViewBuilder
+    private var generateAndClearButtons: some View {
+        Button("Generate Certificate") {
+            model.generate()
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!model.canGenerate)
+        .keyboardShortcut(.defaultAction)
 
-            if model.isGenerating {
-                ProgressView()
-                    .controlSize(.small)
-                Text(model.keyAlgorithm == .rsa4096 ? "Generating RSA 4096 key…" : "Generating…")
-                    .foregroundStyle(.secondary)
-            }
+        Button("Clear") {
+            model.clear()
+        }
+        .disabled(model.isGenerating)
+    }
+
+    @ViewBuilder
+    private var generatingStatus: some View {
+        if model.isGenerating {
+            ProgressView()
+                .controlSize(.small)
+            Text(model.keyAlgorithm == .rsa4096 ? "Generating RSA 4096 key…" : "Generating…")
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -241,14 +259,13 @@ struct TestCertificateView: View {
                 .padding(8)
                 .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
 
-                HStack(spacing: 12) {
-                    Button(model.showsCopiedConfirmation ? "Copied" : "Copy Leaf PEM") {
-                        model.copyLeafPEM()
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        leafResultButtons
                     }
-                    Button("Inspect in CertScribe") {
-                        onInspect()
+                    VStack(alignment: .leading, spacing: 8) {
+                        leafResultButtons
                     }
-                    .buttonStyle(.borderedProminent)
                 }
 
                 exportButtons(result)
@@ -264,9 +281,20 @@ struct TestCertificateView: View {
         }
     }
 
+    @ViewBuilder
+    private var leafResultButtons: some View {
+        Button(model.showsCopiedConfirmation ? "Copied" : "Copy Leaf PEM") {
+            model.copyLeafPEM()
+        }
+        Button("Inspect in CertScribe") {
+            onInspect()
+        }
+        .buttonStyle(.borderedProminent)
+    }
+
     private func exportButtons(_ result: GeneratedTestCertificate) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            wrappingButtons {
                 Button("Save Leaf PEM…") { model.beginExport(.leafPEM) }
                 Button("Save Leaf DER…") { model.beginExport(.leafDER) }
                 if result.mode == .rootCAAndLeaf {
@@ -274,16 +302,27 @@ struct TestCertificateView: View {
                 }
             }
             if result.mode == .rootCAAndLeaf {
-                HStack(spacing: 12) {
+                wrappingButtons {
                     Button("Save Root CA PEM…") { model.beginExport(.rootPEM) }
                     Button("Save Root CA DER…") { model.beginExport(.rootDER) }
                 }
             }
-            HStack(spacing: 12) {
+            wrappingButtons {
                 Button("Save Leaf Private Key…") { model.beginExport(.leafPrivateKey) }
                 if result.mode == .rootCAAndLeaf {
                     Button("Save Root CA Private Key…") { model.beginExport(.rootPrivateKey) }
                 }
+            }
+        }
+    }
+
+    private func wrappingButtons<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                content()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                content()
             }
         }
     }

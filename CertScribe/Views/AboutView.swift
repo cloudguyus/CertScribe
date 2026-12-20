@@ -1,11 +1,16 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#elseif os(iOS)
+import UIKit
+#endif
 
 enum CertScribeInfo {
     static let appName = "CertScribe"
     static let copyright = "Copyright © 2026 cloudguyus"
     static let disclaimer = "CertScribe is provided for informational use only, as-is, without warranty of any kind."
-    static let summary = "Native macOS X.509 certificate viewer and inspector. Upcoming work includes generating CSRs and creating self-signed or testing certificates."
+    static let summary = "Native macOS and iPadOS X.509 certificate viewer and inspector. Create CSR, Convert, and Test Cert are included for certificate requests, format conversion, and development certificates."
 
     static var versionLine: String {
         let info = Bundle.main.infoDictionary
@@ -37,7 +42,7 @@ struct AboutView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage)
+                appIcon
                     .resizable()
                     .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 4) {
@@ -74,10 +79,27 @@ struct AboutView: View {
             }
         }
         .padding(24)
+        #if os(macOS)
         .frame(width: 460)
+        #else
+        .frame(maxWidth: 460)
+        #endif
         .sheet(isPresented: $showsNotices) {
             NoticesView()
         }
+    }
+
+    private var appIcon: Image {
+        #if os(macOS)
+        Image(nsImage: NSApp.applicationIconImage)
+        #elseif os(iOS)
+        if let image = UIImage(named: "AppIcon") {
+            return Image(uiImage: image)
+        }
+        return Image(systemName: "checkmark.seal.fill")
+        #else
+        return Image(systemName: "checkmark.seal.fill")
+        #endif
     }
 }
 
@@ -104,6 +126,10 @@ struct NoticesView: View {
             }
         }
         .padding(20)
+        #if os(macOS)
         .frame(minWidth: 640, minHeight: 480)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
     }
 }

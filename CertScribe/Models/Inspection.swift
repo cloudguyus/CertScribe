@@ -104,9 +104,9 @@ enum CertificateLoadError: Error, Equatable, LocalizedError {
         case .pkcs12WrongPassword:
             return "The password is incorrect."
         case .pkcs12LegacyEncryption:
-            return "This PKCS#12 file uses legacy RC2 or 3DES encryption, which this version of macOS cannot open. Export it again with AES-256."
+            return "This PKCS#12 file uses legacy RC2 or 3DES encryption, which this device cannot open. Export it again with AES-256."
         case .pkcs12BlankPasswordEncoding:
-            return "This PKCS#12 file uses a blank-password encoding that this version of macOS cannot import. Export it again and set a password."
+            return "This PKCS#12 file uses a blank-password encoding that this device cannot import. Export it again and set a password."
         case .pkcs12Corrupt:
             return "This PKCS#12 file is corrupt or is not a PKCS#12 bundle."
         case .pkcs7NotACertificateBundle:

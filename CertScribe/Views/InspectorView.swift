@@ -13,7 +13,9 @@ struct InspectorView: View {
                     // The sidebar segment keeps the traffic lights only. The filename
                     // belongs to the detail column, so it cannot cross the divider.
                     .toolbar(removing: .title)
+                    #if os(macOS)
                     .background(SplitViewAutosave(name: "CertScribeInspectorSplit"))
+                    #endif
             } detail: {
                 detailColumn
             }
@@ -48,15 +50,25 @@ struct InspectorView: View {
             // pinning it to the window draws it over the sidebar.
             .frame(minWidth: 0, maxWidth: .infinity)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            #if os(macOS)
             .background(SplitSubviewWidth { width in
                 if abs(width - detailPaneWidth) > 0.5 {
                     detailPaneWidth = width
                 }
             })
+            #else
+            .onChange(of: proxy.size.width) { _, width in
+                if abs(width - detailPaneWidth) > 0.5 {
+                    detailPaneWidth = width
+                }
+            }
+            #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(documentTitle)
+        #if os(macOS)
         .background(DetailColumnTitle(title: documentTitle))
+        #endif
         .toolbar { InspectorToolbar(model: model) }
     }
 
@@ -154,44 +166,75 @@ struct InspectorView: View {
     }
 
     private var optionToggles: some View {
-        HStack(spacing: 16) {
-            Toggle("Fetch intermediates", isOn: Binding(
-                get: { model.fetchIntermediates },
-                set: { model.setFetchIntermediates($0) }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .help("Allow trust evaluation to download missing intermediates")
-
-            Button("Copy Certificate") {
-                model.copyPEM()
+        ViewThatFits(in: .horizontal) {
+            optionToggleRow
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 16) {
+                    fetchIntermediatesToggle
+                    copyCertificateButton
+                }
+                HStack(spacing: 16) {
+                    viewTextToggle
+                    rawToggle
+                }
             }
-            .controlSize(.small)
-            .help("Copy this certificate as -----BEGIN CERTIFICATE----- text")
-
-            Toggle("View Text", isOn: Binding(
-                get: { model.showsCertificateText },
-                set: { show in
-                    model.showsCertificateText = show
-                    if show { model.showsRaw = false }
-                }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .help("Show the -----BEGIN CERTIFICATE----- text")
-
-            Toggle("RAW", isOn: Binding(
-                get: { model.showsRaw },
-                set: { show in
-                    model.showsRaw = show
-                    if show { model.showsCertificateText = false }
-                }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .help("Show each field and its raw value")
         }
+    }
+
+    private var optionToggleRow: some View {
+        HStack(spacing: 16) {
+            fetchIntermediatesToggle
+            copyCertificateButton
+            viewTextToggle
+            rawToggle
+        }
+        #if os(macOS)
         .fixedSize(horizontal: true, vertical: false)
+        #endif
+    }
+
+    private var fetchIntermediatesToggle: some View {
+        Toggle("Fetch intermediates", isOn: Binding(
+            get: { model.fetchIntermediates },
+            set: { model.setFetchIntermediates($0) }
+        ))
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .help("Allow trust evaluation to download missing intermediates")
+    }
+
+    private var copyCertificateButton: some View {
+        Button("Copy Certificate") {
+            model.copyPEM()
+        }
+        .controlSize(.small)
+        .help("Copy this certificate as -----BEGIN CERTIFICATE----- text")
+    }
+
+    private var viewTextToggle: some View {
+        Toggle("View Text", isOn: Binding(
+            get: { model.showsCertificateText },
+            set: { show in
+                model.showsCertificateText = show
+                if show { model.showsRaw = false }
+            }
+        ))
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .help("Show the -----BEGIN CERTIFICATE----- text")
+    }
+
+    private var rawToggle: some View {
+        Toggle("RAW", isOn: Binding(
+            get: { model.showsRaw },
+            set: { show in
+                model.showsRaw = show
+                if show { model.showsCertificateText = false }
+            }
+        ))
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .help("Show each field and its raw value")
     }
 
     private func summaryRow(_ label: String, _ value: String, monospaced: Bool = false) -> some View {
@@ -239,9 +282,17 @@ struct InspectorView: View {
                     .padding(20)
             }
             .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-        } else if let der = model.selectedCertificate?.der {
-            SystemCertificateView(der: der)
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        } else if model.selectedCertificate != nil {
+            #if os(macOS)
+            if let der = model.selectedCertificate?.der {
+                SystemCertificateView(der: der)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            } else {
+                FieldPane(model: model)
+            }
+            #else
+            FieldPane(model: model)
+            #endif
         } else {
             FieldPane(model: model)
         }
@@ -253,6 +304,7 @@ struct InspectorView: View {
     }
 }
 
+#if os(macOS)
 /// Remembers the sidebar divider in user defaults.
 private struct SplitViewAutosave: NSViewRepresentable {
     var name: String
@@ -375,3 +427,4 @@ private extension NSWindow {
         return nil
     }
 }
+#endif

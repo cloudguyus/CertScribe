@@ -1,7 +1,10 @@
-import AppKit
 import Foundation
 import Observation
+
+#if os(macOS)
+import AppKit
 import UniformTypeIdentifiers
+#endif
 
 @MainActor
 @Observable
@@ -25,6 +28,8 @@ final class InspectorModel {
     var fetchIntermediates = false
     var selectedID: Int?
     var selectedFieldID: String?
+    /// iPadOS presents a document picker instead of `NSOpenPanel`.
+    var showsFileImporter = false
     /// Bumped whenever a file is opened so the window can return to Inspect.
     private(set) var openGeneration = 0
 
@@ -56,7 +61,13 @@ final class InspectorModel {
         return certificate.sections.lazy.flatMap(\.rows).first { $0.id == selectedFieldID }
     }
 
+    /// True when Inspect has a bundle, an error, or a PKCS#12 password prompt to reset.
+    var canClear: Bool {
+        !certificates.isEmpty || errorMessage != nil || showsPasswordPrompt
+    }
+
     func openPanel() {
+        #if os(macOS)
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
@@ -66,19 +77,28 @@ final class InspectorModel {
         panel.allowedContentTypes = Self.openPanelTypes()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         load(url: url)
+        #else
+        showsFileImporter = true
+        #endif
+    }
+
+    func finishImport(_ result: Result<[URL], Error>) {
+        showsFileImporter = false
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            load(url: url)
+        case .failure(let error):
+            if SecurityScopedFile.isCancellation(error) { return }
+            fail(error)
+        }
     }
 
     func load(url: URL) {
         openGeneration += 1
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessing {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
         let data: Data
         do {
-            data = try Data(contentsOf: url)
+            data = try SecurityScopedFile.read(url)
         } catch {
             fail(error)
             return
@@ -111,6 +131,22 @@ final class InspectorModel {
 
     func cancelPasswordPrompt() {
         dismissPasswordPrompt()
+    }
+
+    /// Returns Inspect to the empty drop-zone state.
+    func clear() {
+        openGeneration += 1
+        trustGeneration += 1
+        trustEvaluationTask?.cancel()
+        trustEvaluationTask = nil
+        dismissPasswordPrompt()
+        certificates = []
+        fileName = nil
+        selectedID = nil
+        selectedFieldID = nil
+        trust = nil
+        errorMessage = nil
+        showsFileImporter = false
     }
 
     private func ingest(data: Data, fileName name: String, password: String?, retryWrongPassword: Bool) {
@@ -162,6 +198,7 @@ final class InspectorModel {
         errorMessage = error.localizedDescription
     }
 
+    #if os(macOS)
     private static func openPanelTypes() -> [UTType] {
         let identifiers = [
             "com.cloudguyus.x509-certificate",
@@ -179,6 +216,7 @@ final class InspectorModel {
         }
         return types.isEmpty ? [.data] : types
     }
+    #endif
 
     func selectCertificate(_ id: Int?) {
         selectedID = id
@@ -193,18 +231,12 @@ final class InspectorModel {
 
     func copySelectedField() {
         guard let value = selectedField?.value else { return }
-        writePasteboard(value)
+        PasteboardWriter.copy(value)
     }
 
     func copyPEM() {
         guard let der = selectedCertificate?.der else { return }
-        writePasteboard(PEMEncoding.certificate(from: der))
-    }
-
-    private func writePasteboard(_ value: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(value, forType: .string)
+        PasteboardWriter.copy(PEMEncoding.certificate(from: der))
     }
 
     /// Waits until the evaluation started by the latest successful open finishes.

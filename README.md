@@ -1,6 +1,6 @@
 # <img src="CertScribe/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" alt="CertScribe app icon" width="96" height="96" align="absmiddle"> CertScribe
 
-CertScribe is a native macOS X.509 certificate viewer and inspector. Open a `.cer`, `.crt`, `.der`, `.pem`, PKCS#12 (`.p12`, `.pfx`), or PKCS#7 (`.p7b`, `.p7c`) file and review the certificate, chain, and trust result without importing it into Keychain and without OpenSSL.
+CertScribe is a native macOS and iPadOS X.509 certificate viewer and inspector. Open a `.cer`, `.crt`, `.der`, `.pem`, PKCS#12 (`.p12`, `.pfx`), or PKCS#7 (`.p7b`, `.p7c`) file and review the certificate, chain, and trust result without importing it into Keychain and without OpenSSL.
 
 The official build is the one published from [github.com/cloudguyus/CertScribe](https://github.com/cloudguyus/CertScribe).
 
@@ -8,18 +8,19 @@ Create CSR builds a PKCS#10 request and an in-memory private key. Convert rewrit
 
 ## What you can do
 
-- Drop a certificate on the window, or use Open. macOS can also open a certificate file with CertScribe.
+- Drop a certificate on the window, or use Open. macOS and iPadOS can also open a certificate file with CertScribe from Finder, Files, or Mail.
+- **Clear** in Inspect returns to the empty drop area after a certificate, an error, or a PKCS#12 password prompt.
 - **Convert** reads PEM, DER, PKCS#7, or PKCS#12 and writes PEM, DER, PKCS#7, or a new PKCS#12 file. A PKCS#12 password or export passphrase stays in memory and is discarded. Certificate export never includes a private key. Exporting a PKCS#8 private key is a separate action.
 - **Test Cert** builds a development certificate with ECDSA P-256, ECDSA P-384, RSA 2048, or RSA 4096. Choose a self-signed leaf or a test root CA that signs the leaf. DNS, IPv4, IPv6, and email SANs are accepted. **Inspect in CertScribe** loads the generated certificate or chain into the inspector. Private keys stay in memory until you export PKCS#8 PEM or a PKCS#12 file. These certificates are not publicly trusted.
-- PKCS#12 (`.p12`, `.pfx`) opens after a password prompt. Leave the password blank when the file has none. An OpenSSL 3 export with a blank password is the exception under What it refuses. Every certificate in the bundle is listed, leaf first. When a private key is present, CertScribe shows its type and size only. The password and the key bytes are discarded after import and are not added to Keychain. A Keychain export that uses RC2 or 3DES opens when this version of macOS can decrypt it.
+- PKCS#12 (`.p12`, `.pfx`) opens after a password prompt. Leave the password blank when the file has none. An OpenSSL 3 export with a blank password is the exception under What it refuses. Every certificate in the bundle is listed, leaf first. When a private key is present, CertScribe shows its type and size only. The password and the key bytes are discarded after import and are not added to Keychain. A Keychain export that uses RC2 or 3DES opens when this device can decrypt it.
 - PKCS#7 (`.p7b`, `.p7c`) opens a certs-only bundle in DER or PEM (`-----BEGIN PKCS7-----`). Certificates are ordered leaf to root when they chain, and a certificate that does not chain is marked.
 - The header shows the subject, issuer, serial number, and the not-before and not-after dates, with a trust badge beside the name.
-- **System view** is the default. It is the macOS certificate panel for the selected certificate. That panel only sees the selected certificate, without its chain, so CertScribe hides the panel's own trust line. The trust badge and Certification Path show the chain trust result. Trust settings in that panel cannot be edited.
+- **System view** is the default on macOS. It is the macOS certificate panel for the selected certificate. That panel only sees the selected certificate, without its chain, so CertScribe hides the panel's own trust line. The trust badge and Certification Path show the chain trust result. Trust settings in that panel cannot be edited. On iPadOS, Inspect shows the field list for the selected certificate.
 - **View Text** shows the selected certificate as `-----BEGIN CERTIFICATE-----` … `-----END CERTIFICATE-----` text. You can select it.
 - **Copy Certificate** copies that same text. The toolbar Copy command does this too, unless RAW is on.
 - **RAW** lists each field and its value. The field list is a fixed-width column, and the value uses the rest of the pane. Copy then copies the selected field.
 - A file with more than one certificate lists them in a sidebar. The window title is the file name. The selected certificate is the one on screen. Trust evaluation treats that certificate as the leaf and includes the others from the file.
-- **Certification Path** shows the chain macOS built and the evaluation result.
+- **Certification Path** shows the chain the system built and the evaluation result.
 - **Fetch intermediates** stays off unless you turn it on. Off, trust uses the certificates in the file and the local trust store. On, that trust check may download a missing intermediate. It does not import anything into Keychain, and it cannot make an expired or untrusted certificate trusted.
 
 ## What it refuses
@@ -27,8 +28,8 @@ Create CSR builds a PKCS#10 request and an in-memory private key. Convert rewrit
 - A PEM file that contains a private key. The key bytes are not shown.
 - A PKCS#7 file that is signed or enveloped data, rather than a certificate bundle.
 - Certificate revocation lists. Those are not supported yet.
-- A `.p12` exported by OpenSSL 3 with a blank password. OpenSSL 3 writes the MAC differently from macOS, so macOS cannot open it. CertScribe says: This PKCS#12 file uses a blank-password encoding that this version of macOS cannot import. Export it again and set a password. It does not call the file corrupt or the password wrong.
-- A PKCS#12 file whose encryption is legacy RC2 or 3DES, when this version of macOS cannot decrypt it. CertScribe says: This PKCS#12 file uses legacy RC2 or 3DES encryption, which this version of macOS cannot open. Export it again with AES-256. The password is not reported as wrong when the cipher is the problem.
+- A `.p12` exported by OpenSSL 3 with a blank password. OpenSSL 3 writes the MAC differently from the Apple importer, so that importer cannot open it. CertScribe says: This PKCS#12 file uses a blank-password encoding that this device cannot import. Export it again and set a password. It does not call the file corrupt or the password wrong.
+- A PKCS#12 file whose encryption is legacy RC2 or 3DES, when this device cannot decrypt it. CertScribe says: This PKCS#12 file uses legacy RC2 or 3DES encryption, which this device cannot open. Export it again with AES-256. The password is not reported as wrong when the cipher is the problem.
 
 CertScribe keeps the certificate in memory. It does not add it to a keychain.
 
@@ -36,7 +37,7 @@ How to regenerate the test bundles and check them on a Mac is in [docs/TESTING-P
 
 ## Requirements
 
-macOS 15 or later. The published app is a universal binary for Apple silicon (arm64) and Intel (x86_64).
+macOS 15 or later, or iPadOS 17 or later. The published Mac app is a universal binary for Apple silicon (arm64) and Intel (x86_64). The iPad app uses the same bundle identifier, `com.cloudguyus.CertScribe`, for Universal Purchase. It runs on iPad only, in all four orientations, including Split View, Slide Over, and Stage Manager.
 
 ## Install with Homebrew
 
