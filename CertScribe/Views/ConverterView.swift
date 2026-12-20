@@ -37,18 +37,11 @@ struct ConverterView: View {
         }
         .navigationTitle("Convert")
         .fileImporter(
-            isPresented: $model.showsCertificateImporter,
+            isPresented: $model.showsImporter,
             allowedContentTypes: [.data],
             allowsMultipleSelection: false
         ) { result in
-            handleImport(result, key: false)
-        }
-        .fileImporter(
-            isPresented: $model.showsPrivateKeyImporter,
-            allowedContentTypes: [.data],
-            allowsMultipleSelection: false
-        ) { result in
-            handleImport(result, key: true)
+            model.finishImport(result)
         }
         .fileExporter(
             isPresented: $model.showsExporter,
@@ -241,19 +234,4 @@ struct ConverterView: View {
         }
     }
 
-    private func handleImport(_ result: Result<[URL], Error>, key: Bool) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            if key {
-                model.loadPrivateKey(url: url)
-            } else {
-                model.loadCertificate(url: url)
-            }
-        case .failure(let error):
-            if error is CancellationError { return }
-            if let cocoa = error as? CocoaError, cocoa.code == .userCancelled { return }
-            model.errorMessage = error.localizedDescription
-        }
-    }
 }

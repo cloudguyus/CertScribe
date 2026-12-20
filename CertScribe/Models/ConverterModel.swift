@@ -23,16 +23,21 @@ final class ConverterModel {
     var noteMessage: String?
     var keyMatchMessage: String?
 
-    var showsCertificateImporter = false
-    var showsPrivateKeyImporter = false
+    var showsImporter = false
     var showsExporter = false
     var showsPrivateKeyExportConfirm = false
+    var pendingImport: ImportKind?
     var pendingExport: ExportKind?
 
     private var pendingCertificateData: Data?
     private var pendingCertificateName: String?
     private var privateKeyData: Data?
     private var exportPayload: ConversionResult?
+
+    enum ImportKind {
+        case certificate
+        case privateKey
+    }
 
     enum ExportKind {
         case converted
@@ -68,11 +73,33 @@ final class ConverterModel {
     }
 
     func beginCertificateImport() {
-        showsCertificateImporter = true
+        pendingImport = .certificate
+        showsImporter = true
     }
 
     func beginPrivateKeyImport() {
-        showsPrivateKeyImporter = true
+        pendingImport = .privateKey
+        showsImporter = true
+    }
+
+    func finishImport(_ result: Result<[URL], Error>) {
+        let kind = pendingImport
+        pendingImport = nil
+        showsImporter = false
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            switch kind {
+            case .privateKey:
+                loadPrivateKey(url: url)
+            case .certificate, nil:
+                loadCertificate(url: url)
+            }
+        case .failure(let error):
+            if error is CancellationError { return }
+            if let cocoa = error as? CocoaError, cocoa.code == .userCancelled { return }
+            errorMessage = error.localizedDescription
+        }
     }
 
     func loadCertificate(url: URL) {

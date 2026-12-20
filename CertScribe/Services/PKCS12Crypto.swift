@@ -23,6 +23,14 @@ enum PKCS12Crypto {
             case .sha512: return 64
             }
         }
+
+        /// RFC 7292 Appendix B.2 block size `v`. SHA-384 and SHA-512 use 128.
+        var blockSize: Int {
+            switch self {
+            case .sha1, .sha256: return 64
+            case .sha384, .sha512: return 128
+            }
+        }
     }
 
     static func randomBytes(_ count: Int) -> [UInt8] {
@@ -110,7 +118,7 @@ enum PKCS12Crypto {
         hash: Hash
     ) -> [UInt8] {
         let u = hash.length
-        let v = 64
+        let v = hash.blockSize
         let d = [UInt8](repeating: id, count: v)
         let s = expand(salt, block: v)
         var expandedPassword = expand(password, block: v)

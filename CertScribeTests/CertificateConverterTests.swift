@@ -161,6 +161,47 @@ final class CertificateConverterTests: XCTestCase {
         }
     }
 
+    func testSHA384AndSHA512MACPKCS12FilesUnlock() throws {
+        for name in ["leaf-mac-sha384.p12", "leaf-mac-sha512.p12"] {
+            let loaded = try CertificateConverter.load(
+                data: try converterFixture(name),
+                fileName: name,
+                password: "test123"
+            )
+            XCTAssertEqual(loaded.certificateCount, 1, name)
+            XCTAssertTrue(loaded.hasPrivateKey, name)
+            XCTAssertEqual(loaded.leafCommonName, "CertScribe Test Leaf", name)
+            XCTAssertThrowsError(
+                try CertificateConverter.load(data: try converterFixture(name), fileName: name, password: "wrong-password")
+            ) { error in
+                XCTAssertEqual(error as? CertificateConverterError, .pkcs12WrongPassword, name)
+            }
+        }
+    }
+
+    func testMalformedOrUnsupportedMACFailsClosed() throws {
+        let valid = try converterFixture("leaf-aes256.p12")
+        let malformed = try pfxReplacingMAC(valid, mac: DERCoding.integer(1))
+        XCTAssertThrowsError(try CertificateConverter.load(data: malformed, fileName: "malformed-mac.p12", password: "test123")) { error in
+            XCTAssertEqual(error as? CertificateConverterError, .malformed("This PKCS#12 file is corrupt or is not a PKCS#12 bundle."))
+        }
+
+        let unsupported = try pfxReplacingMAC(
+            valid,
+            mac: DERCoding.sequence([
+                DERCoding.sequence([
+                    DERCoding.algorithmIdentifier([1, 2, 3, 4]),
+                    DERCoding.octetString([UInt8](repeating: 0x11, count: 32)),
+                ]),
+                DERCoding.octetString([1, 2, 3, 4, 5, 6, 7, 8]),
+                DERCoding.integer(2048),
+            ])
+        )
+        XCTAssertThrowsError(try CertificateConverter.load(data: unsupported, fileName: "unsupported-mac.p12", password: "test123")) { error in
+            XCTAssertEqual(error as? CertificateConverterError, .malformed("This PKCS#12 file is corrupt or is not a PKCS#12 bundle."))
+        }
+    }
+
     func testMismatchedPrivateKeyIsRejected() throws {
         let leaf = try ConverterFixtures.ecdsaIdentity(commonName: "leaf.example")
         let other = try ConverterFixtures.ecdsaIdentity(commonName: "other.example")
@@ -266,6 +307,15 @@ final class CertificateConverterTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(chainItems?.count ?? 0, 1)
     }
     #endif
+
+    private func pfxReplacingMAC(_ data: Data, mac: [UInt8]) throws -> Data {
+        let root = try DERCoding.parse(data)
+        let parts = DERCoding.children(of: root)
+        XCTAssertGreaterThanOrEqual(parts.count, 3)
+        var rebuilt = parts.dropLast().map { DERCoding.encodedBytes($0) }
+        rebuilt.append(mac)
+        return Data(DERCoding.sequence(rebuilt))
+    }
 
     private func converterFixture(_ name: String) throws -> Data {
         let url = URL(fileURLWithPath: #filePath)

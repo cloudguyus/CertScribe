@@ -362,7 +362,15 @@ enum PKCS12Codec {
         for item in DERCoding.children(of: authenticatedSafe) {
             contents.append(try parseContentInfo(item))
         }
-        let mac = parts.count >= 3 ? parseMAC(parts[2]) : nil
+        let mac: MACData?
+        if parts.count >= 3 {
+            guard let parsedMAC = parseMAC(parts[2]) else {
+                throw CertificateConverterError.malformed("This PKCS#12 file is corrupt or is not a PKCS#12 bundle.")
+            }
+            mac = parsedMAC
+        } else {
+            mac = nil
+        }
         return ParsedPFX(contents: contents, macInput: authSafe.bytes, mac: mac)
     }
 
