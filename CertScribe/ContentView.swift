@@ -4,6 +4,7 @@ struct ContentView: View {
     @Bindable var model: InspectorModel
     @State private var mode: AppMode = .inspect
     @State private var csrModel = CSRGeneratorModel()
+    @State private var converterModel = ConverterModel()
 
     var body: some View {
         Group {
@@ -13,6 +14,9 @@ struct ContentView: View {
             case .createCSR:
                 CSRGeneratorView(model: csrModel)
                     .toolbar { csrToolbar }
+            case .convert:
+                ConverterView(model: converterModel)
+                    .toolbar { converterToolbar }
             }
         }
         .frame(minWidth: 880, minHeight: 520)
@@ -24,13 +28,12 @@ struct ContentView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(minWidth: 220, idealWidth: 260, maxWidth: 320)
-                .help("Switch between inspecting a certificate and creating a CSR")
+                .frame(minWidth: 280, idealWidth: 340, maxWidth: 420)
+                .help("Switch between inspecting a certificate, creating a CSR, and converting a certificate")
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first else { return false }
-            mode = .inspect
+            guard mode == .inspect, let url = urls.first else { return false }
             model.load(url: url)
             return true
         }
@@ -103,6 +106,16 @@ struct ContentView: View {
                 model.openPanel()
             }
             .help("Open a certificate, PKCS#12, or PKCS#7 file")
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var converterToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Open", systemImage: "folder") {
+                converterModel.beginCertificateImport()
+            }
+            .help("Open a certificate, PKCS#12, or PKCS#7 file to convert")
         }
     }
 }
