@@ -28,7 +28,7 @@ When **Fetch intermediates** is off, trust evaluation uses the certificates in t
 
 ## Files and permissions
 
-CertScribe is sandboxed. It reads a certificate file only after you open it, drop it on the window, or ask Finder to open it with CertScribe. Access is read-only.
+CertScribe is sandboxed. It reads a certificate file only after you open it, drop it on the window, or ask Finder to open it with CertScribe. Saving a CSR or private key writes only to the location you choose in the save panel.
 
 The sidebar divider position may be remembered in the app's own preferences on this Mac. That preference stays on the device and is not sent anywhere.
 

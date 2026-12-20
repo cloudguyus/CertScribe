@@ -131,19 +131,23 @@ enum PKCS12Reader {
     }
 
     /// `as? SecIdentity` is a compile error: Swift treats a conditional downcast to a
-    /// CoreFoundation type as one that always succeeds. Compare type IDs, then force-cast.
+    /// CoreFoundation type as one that always succeeds. Returning `as! SecIdentity`
+    /// from a `SecIdentity?` function also warns, because the forced cast is treated
+    /// as optional. Check the type ID, then bit-cast to the non-optional CF type.
     private static func secIdentity(_ value: Any?) -> SecIdentity? {
         guard let value else { return nil }
         let object = value as AnyObject
         guard CFGetTypeID(object) == SecIdentityGetTypeID() else { return nil }
-        return object as! SecIdentity
+        let identity = unsafeDowncast(object, to: SecIdentity.self)
+        return identity
     }
 
     private static func secCertificate(_ value: Any?) -> SecCertificate? {
         guard let value else { return nil }
         let object = value as AnyObject
         guard CFGetTypeID(object) == SecCertificateGetTypeID() else { return nil }
-        return object as! SecCertificate
+        let certificate = unsafeDowncast(object, to: SecCertificate.self)
+        return certificate
     }
 
     /// Reads type and size. `SecKeyCopyExternalRepresentation` is intentionally not called.

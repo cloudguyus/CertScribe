@@ -2,20 +2,35 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var model: InspectorModel
+    @State private var mode: AppMode = .inspect
+    @State private var csrModel = CSRGeneratorModel()
 
     var body: some View {
         Group {
-            if model.certificates.isEmpty {
-                emptyState
-                    .navigationTitle("CertScribe")
-                    .toolbar { InspectorToolbar(model: model) }
-            } else {
-                InspectorView(model: model)
+            switch mode {
+            case .inspect:
+                inspectContent
+            case .createCSR:
+                CSRGeneratorView(model: csrModel)
+                    .toolbar { csrToolbar }
             }
         }
         .frame(minWidth: 880, minHeight: 520)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Mode", selection: $mode) {
+                    ForEach(AppMode.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(minWidth: 220, idealWidth: 260, maxWidth: 320)
+                .help("Switch between inspecting a certificate and creating a CSR")
+            }
+        }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
+            mode = .inspect
             model.load(url: url)
             return true
         }
@@ -31,7 +46,11 @@ struct ContentView: View {
             Text(model.errorMessage ?? "")
         }
         .onOpenURL { url in
+            mode = .inspect
             model.load(url: url)
+        }
+        .onChange(of: model.openGeneration) { _, _ in
+            mode = .inspect
         }
         .sheet(isPresented: $model.showsPasswordPrompt, onDismiss: {
             model.cancelPasswordPrompt()
@@ -42,6 +61,17 @@ struct ContentView: View {
                 onOpen: { model.submitPKCS12Password($0) },
                 onCancel: { model.cancelPasswordPrompt() }
             )
+        }
+    }
+
+    @ViewBuilder
+    private var inspectContent: some View {
+        if model.certificates.isEmpty {
+            emptyState
+                .navigationTitle("CertScribe")
+                .toolbar { InspectorToolbar(model: model) }
+        } else {
+            InspectorView(model: model)
         }
     }
 
@@ -63,6 +93,17 @@ struct ContentView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ToolbarContentBuilder
+    private var csrToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Open", systemImage: "folder") {
+                mode = .inspect
+                model.openPanel()
+            }
+            .help("Open a certificate, PKCS#12, or PKCS#7 file")
+        }
     }
 }
 
