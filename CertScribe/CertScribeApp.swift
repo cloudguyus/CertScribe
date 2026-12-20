@@ -12,13 +12,11 @@ struct CertScribeApp: App {
     @State private var model = InspectorModel.shared
 
     var body: some Scene {
+        #if os(macOS)
         WindowGroup {
             ContentView(model: model)
-                #if os(macOS)
                 .background(WindowMinimumSize(size: NSSize(width: 980, height: 740)))
-                #endif
         }
-        #if os(macOS)
         .defaultSize(width: 1080, height: 760)
         // One toolbar, split with the sidebar, so the document title sits in the detail column.
         .windowToolbarStyle(.unified)
@@ -49,6 +47,9 @@ struct CertScribeApp: App {
         .defaultSize(width: 680, height: 520)
         .defaultPosition(.center)
         #else
+        WindowGroup {
+            ContentView(model: model)
+        }
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") {

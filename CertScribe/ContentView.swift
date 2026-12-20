@@ -11,8 +11,7 @@ struct ContentView: View {
     @State private var testCertModel = TestCertificateModel()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #if os(iOS)
-    @State private var showsAbout = false
-    @State private var showsNotices = false
+    @State private var presentedSheet: InspectorSheet?
     #endif
 
     var body: some View {
@@ -52,10 +51,10 @@ struct ContentView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
                     Button("About CertScribe") {
-                        showsAbout = true
+                        presentedSheet = .about
                     }
                     Button("Open Source Notices") {
-                        showsNotices = true
+                        presentedSheet = .notices
                     }
                 } label: {
                     Image(systemName: "info.circle")
@@ -96,24 +95,45 @@ struct ContentView: View {
             model.finishImport(result)
         }
         #endif
+        #if os(iOS)
+        .sheet(item: $presentedSheet) { sheet in
+            switch sheet {
+            case .password:
+                passwordSheet
+            case .about:
+                AboutView()
+            case .notices:
+                NoticesView()
+            }
+        }
+        .onChange(of: model.showsPasswordPrompt) { _, showing in
+            if showing {
+                presentedSheet = .password
+            } else if presentedSheet == .password {
+                presentedSheet = nil
+            }
+        }
+        .onChange(of: presentedSheet) { _, sheet in
+            if sheet != .password, model.showsPasswordPrompt {
+                model.cancelPasswordPrompt()
+            }
+        }
+        #else
         .sheet(isPresented: $model.showsPasswordPrompt, onDismiss: {
             model.cancelPasswordPrompt()
         }) {
-            PKCS12PasswordSheet(
-                fileName: model.passwordPromptFileName ?? "PKCS#12",
-                errorMessage: model.passwordPromptError,
-                onOpen: { model.submitPKCS12Password($0) },
-                onCancel: { model.cancelPasswordPrompt() }
-            )
-        }
-        #if os(iOS)
-        .sheet(isPresented: $showsAbout) {
-            AboutView()
-        }
-        .sheet(isPresented: $showsNotices) {
-            NoticesView()
+            passwordSheet
         }
         #endif
+    }
+
+    private var passwordSheet: some View {
+        PKCS12PasswordSheet(
+            fileName: model.passwordPromptFileName ?? "PKCS#12",
+            errorMessage: model.passwordPromptError,
+            onOpen: { model.submitPKCS12Password($0) },
+            onCancel: { model.cancelPasswordPrompt() }
+        )
     }
 
     @ViewBuilder
@@ -154,7 +174,7 @@ struct ContentView: View {
             Image(systemName: "checkmark.seal")
                 .font(.system(size: 52))
                 .foregroundStyle(.secondary)
-            Text("Drop a certificate")
+            Text("Drop a certificate or use Open")
                 .font(.title2)
             Text("PEM, DER, PKCS#12, or PKCS#7. A PKCS#12 password is requested and then discarded. The file stays in memory.")
                 .foregroundStyle(.secondary)
@@ -240,3 +260,13 @@ struct InspectorToolbar: ToolbarContent {
         }
     }
 }
+
+#if os(iOS)
+private enum InspectorSheet: String, Identifiable {
+    case password
+    case about
+    case notices
+
+    var id: String { rawValue }
+}
+#endif

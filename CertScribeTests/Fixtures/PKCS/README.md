@@ -22,15 +22,15 @@ needs `python3`.
 by leaving the password field blank.
 
 `leaf-empty-password.p12` is the OpenSSL 3 AES export with its MAC replaced by
-the zero-length password form. That is the blank passphrase `SecPKCS12Import`
-uses, and the AES encryption already uses that same empty password. This is the
-file the app is expected to open.
+the zero-length password form. macOS `SecPKCS12Import` opens that file with a
+blank password. iPadOS `SecPKCS12Import` does not, and CertScribe reports a
+blank-password encoding it cannot import.
 
 `leaf-empty-password-openssl3.p12` is the same export before that rewrite.
 OpenSSL writes two null bytes into the MAC and a zero-length password into the
 AES encryption. A blank passphrase on macOS does not match that MAC, so CertScribe
 reports a blank-password encoding it cannot import instead of calling the file
-corrupt.
+corrupt. iPadOS `SecPKCS12Import` opens this unmodified export.
 
 ## Files
 
@@ -42,7 +42,7 @@ corrupt.
 | `leaf-aes256.p12` | Leaf certificate and its private key. AES-256, password `test123`. |
 | `leaf-mac-sha384.p12` | Same leaf. AES-256, password `test123`, MAC digest SHA-384. |
 | `leaf-mac-sha512.p12` | Same leaf. AES-256, password `test123`, MAC digest SHA-512. |
-| `leaf-empty-password.p12` | Same leaf. AES-256, blank password, MAC rewritten to the zero-length form macOS imports. |
+| `leaf-empty-password.p12` | Same leaf. AES-256, blank password, MAC rewritten to the zero-length form macOS imports. iPadOS does not open this encoding. |
 | `leaf-empty-password-openssl3.p12` | Same leaf before that rewrite. OpenSSL's split blank-password encoding. |
 | `leaf-legacy-rc2-3des.p12` | Same leaf. Legacy RC2 (certificates) and 3DES (private key), password `test123`. |
 | `keychain-style-rc2-40-ec.p12` | Self-signed EC P-256 leaf, no CA, friendly name set. Certificates use PBE-SHA1-RC2-40, the key uses PBE-SHA1-3DES, and the MAC is SHA-1 with 1 iteration. Password `test123`. This is the shape of `security export -f pkcs12`. |
