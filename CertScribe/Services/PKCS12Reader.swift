@@ -138,7 +138,7 @@ enum PKCS12Reader {
         guard let value else { return nil }
         let object = value as AnyObject
         guard CFGetTypeID(object) == SecIdentityGetTypeID() else { return nil }
-        let identity = unsafeBitCast(object, to: SecIdentity.self)
+        let identity = unsafeDowncast(object, to: SecIdentity.self)
         return identity
     }
 
@@ -146,7 +146,7 @@ enum PKCS12Reader {
         guard let value else { return nil }
         let object = value as AnyObject
         guard CFGetTypeID(object) == SecCertificateGetTypeID() else { return nil }
-        let certificate = unsafeBitCast(object, to: SecCertificate.self)
+        let certificate = unsafeDowncast(object, to: SecCertificate.self)
         return certificate
     }
 
