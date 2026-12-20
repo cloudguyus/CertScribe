@@ -95,6 +95,13 @@ final class InspectorModel {
         ingest(data: data, fileName: name, password: nil, retryWrongPassword: false)
     }
 
+    /// Loads an in-memory certificate or chain, such as a freshly generated test certificate.
+    func load(data: Data, fileName: String) {
+        openGeneration += 1
+        dismissPasswordPrompt()
+        ingest(data: data, fileName: fileName, password: nil, retryWrongPassword: false)
+    }
+
     /// Imports the PKCS#12 that the password sheet is asking about.
     /// The password is not stored on the model. A wrong password leaves the sheet open.
     func submitPKCS12Password(_ password: String) {

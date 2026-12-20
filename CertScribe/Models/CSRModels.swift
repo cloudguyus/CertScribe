@@ -54,6 +54,7 @@ enum SANKind: String, Sendable, Hashable {
     case dns
     case ipv4
     case ipv6
+    case email
 
     var displayName: String {
         switch self {
@@ -63,6 +64,8 @@ enum SANKind: String, Sendable, Hashable {
             return "IPv4"
         case .ipv6:
             return "IPv6"
+        case .email:
+            return "Email"
         }
     }
 }
@@ -158,7 +161,7 @@ enum CSRGeneratorError: Error, Equatable, LocalizedError, Sendable {
         case .invalidEmailAddress(let value):
             return "Email Address “\(value)” is not a valid address."
         case .invalidSubjectAlternativeName(let value):
-            return "Subject Alternative Name “\(value)” is not a valid DNS name, IPv4 address, or IPv6 address."
+            return "Subject Alternative Name “\(value)” is not a valid DNS name, IPv4 address, IPv6 address, or email address."
         case .generationFailed(let reason):
             return "Could not generate the certificate signing request. \(reason)"
         }

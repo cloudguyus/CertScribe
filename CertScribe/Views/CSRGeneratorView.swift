@@ -67,7 +67,7 @@ struct CSRGeneratorView: View {
     private var sanSection: some View {
         GroupBox("Subject Alternative Names") {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Separate names with commas or new lines. DNS names, IPv4, and IPv6 addresses are accepted.")
+                Text("Separate names with commas or new lines. DNS names, IPv4, IPv6, and email addresses are accepted.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 TextEditor(text: $model.subjectAlternativeNames)

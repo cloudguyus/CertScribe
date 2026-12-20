@@ -5,6 +5,7 @@ struct ContentView: View {
     @State private var mode: AppMode = .inspect
     @State private var csrModel = CSRGeneratorModel()
     @State private var converterModel = ConverterModel()
+    @State private var testCertModel = TestCertificateModel()
 
     var body: some View {
         Group {
@@ -17,6 +18,9 @@ struct ContentView: View {
             case .convert:
                 ConverterView(model: converterModel)
                     .toolbar { converterToolbar }
+            case .testCert:
+                TestCertificateView(model: testCertModel, onInspect: inspectGeneratedCertificate)
+                    .toolbar { testCertToolbar }
             }
         }
         .frame(minWidth: 880, minHeight: 520)
@@ -28,8 +32,8 @@ struct ContentView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(minWidth: 280, idealWidth: 340, maxWidth: 420)
-                .help("Switch between inspecting a certificate, creating a CSR, and converting a certificate")
+                .frame(minWidth: 360, idealWidth: 440, maxWidth: 520)
+                .help("Switch between inspecting a certificate, creating a CSR, converting a certificate, and generating a test certificate")
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -117,6 +121,23 @@ struct ContentView: View {
             }
             .help("Open a certificate, PKCS#12, or PKCS#7 file to convert")
         }
+    }
+
+    @ToolbarContentBuilder
+    private var testCertToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Open", systemImage: "folder") {
+                mode = .inspect
+                model.openPanel()
+            }
+            .help("Open a certificate, PKCS#12, or PKCS#7 file")
+        }
+    }
+
+    private func inspectGeneratedCertificate() {
+        guard let result = testCertModel.result else { return }
+        model.load(data: Data(result.inspectPEM.utf8), fileName: result.inspectFileName)
+        mode = .inspect
     }
 }
 

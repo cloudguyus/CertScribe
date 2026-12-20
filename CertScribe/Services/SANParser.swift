@@ -1,6 +1,6 @@
 import Foundation
 
-/// Parses comma- and newline-separated SAN text into DNS, IPv4, or IPv6 entries.
+/// Parses comma- and newline-separated SAN text into DNS, IPv4, IPv6, or email entries.
 enum SANParser {
     static func parse(_ text: String) throws -> [ClassifiedSAN] {
         let entries = split(text)
@@ -55,10 +55,28 @@ enum SANParser {
             return ClassifiedSAN(kind: .ipv6, value: value.lowercased(), addressBytes: bytes)
         }
 
+        if value.contains("@") {
+            guard isValidEmailAddress(value) else {
+                throw CSRGeneratorError.invalidSubjectAlternativeName(value)
+            }
+            return ClassifiedSAN(kind: .email, value: value.lowercased(), addressBytes: [])
+        }
+
         guard isValidDNSName(value) else {
             throw CSRGeneratorError.invalidSubjectAlternativeName(value)
         }
         return ClassifiedSAN(kind: .dns, value: value.lowercased(), addressBytes: [])
+    }
+
+    static func isValidEmailAddress(_ value: String) -> Bool {
+        guard !value.contains(where: \.isWhitespace) else { return false }
+        let parts = value.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return false }
+        let local = parts[0]
+        let domain = parts[1]
+        guard !local.isEmpty, !domain.isEmpty, domain.contains(".") else { return false }
+        guard !domain.hasPrefix("."), !domain.hasSuffix("."), !domain.contains("..") else { return false }
+        return isValidDNSName(String(domain))
     }
 
     // MARK: - IPv4
