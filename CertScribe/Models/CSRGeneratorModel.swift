@@ -26,12 +26,17 @@ final class CSRGeneratorModel {
     var showsUnsavedKeyPrompt = false
     var pendingDestructiveAction: PendingAction?
 
-    var showsCSRExporter = false
-    var showsKeyExporter = false
+    var showsExporter = false
+    var pendingExport: ExportKind?
 
     enum PendingAction {
         case clear
         case regenerate
+    }
+
+    enum ExportKind {
+        case csr
+        case privateKey
     }
 
     var request: CSRRequest {
@@ -81,45 +86,44 @@ final class CSRGeneratorModel {
         result != nil && !hasSavedPrivateKey
     }
 
-    var csrExportDocument: CSRExportDocument {
-        guard let result else { return CSRExportDocument(data: Data()) }
-        switch outputFormat {
-        case .pem:
-            return CSRExportDocument(data: Data(result.csrPEM.utf8))
-        case .der:
-            return CSRExportDocument(data: result.csrDER)
+    var exportDocument: CSRExportDocument {
+        switch pendingExport {
+        case .privateKey:
+            return CSRExportDocument(data: Data((result?.privateKeyPEM ?? "").utf8))
+        case .csr, nil:
+            guard let result else { return CSRExportDocument(data: Data()) }
+            switch outputFormat {
+            case .pem:
+                return CSRExportDocument(data: Data(result.csrPEM.utf8))
+            case .der:
+                return CSRExportDocument(data: result.csrDER)
+            }
         }
     }
 
-    var csrExportFilename: String {
-        guard let result else { return "certificate.\(outputFormat.fileExtension)" }
-        switch outputFormat {
-        case .pem:
-            return result.defaultCSRFileName
-        case .der:
-            return result.defaultDERFileName
+    var exportFilename: String {
+        switch pendingExport {
+        case .privateKey:
+            return result?.defaultPrivateKeyFileName ?? "certificate.key"
+        case .csr, nil:
+            guard let result else { return "certificate.\(outputFormat.fileExtension)" }
+            switch outputFormat {
+            case .pem:
+                return result.defaultCSRFileName
+            case .der:
+                return result.defaultDERFileName
+            }
         }
     }
 
-    var csrExportType: UTType {
-        switch outputFormat {
-        case .pem:
-            return UTType(filenameExtension: "csr") ?? .data
-        case .der:
-            return UTType(filenameExtension: "der") ?? .data
-        }
+    func beginCSRExport() {
+        pendingExport = .csr
+        showsExporter = true
     }
 
-    var keyExportDocument: CSRExportDocument {
-        CSRExportDocument(data: Data((result?.privateKeyPEM ?? "").utf8))
-    }
-
-    var keyExportFilename: String {
-        result?.defaultPrivateKeyFileName ?? "certificate.key"
-    }
-
-    var keyExportType: UTType {
-        UTType(filenameExtension: "key") ?? .data
+    func beginPrivateKeyExport() {
+        pendingExport = .privateKey
+        showsExporter = true
     }
 
     func generate() {
@@ -170,19 +174,26 @@ final class CSRGeneratorModel {
         }
     }
 
-    func markCSRExported(_ result: Result<URL, Error>) {
-        if case .failure(let error) = result {
+    func finishExport(_ result: Result<URL, Error>) {
+        let kind = pendingExport
+        pendingExport = nil
+        showsExporter = false
+        switch result {
+        case .success:
+            if kind == .privateKey {
+                hasSavedPrivateKey = true
+            }
+        case .failure(let error):
+            if Self.isCancellation(error) { return }
             errorMessage = error.localizedDescription
         }
     }
 
-    func markPrivateKeyExported(_ result: Result<URL, Error>) {
-        switch result {
-        case .success:
-            hasSavedPrivateKey = true
-        case .failure(let error):
-            errorMessage = error.localizedDescription
-        }
+    private static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let cocoa = error as? CocoaError, cocoa.code == .userCancelled { return true }
+        let nsError = error as NSError
+        return nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError
     }
 
     private func startGeneration() {
@@ -220,7 +231,8 @@ final class CSRGeneratorModel {
 }
 
 struct CSRExportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.data, .plainText] }
+    static var readableContentTypes: [UTType] { [.data] }
+    static var writableContentTypes: [UTType] { [.data] }
 
     var data: Data
 

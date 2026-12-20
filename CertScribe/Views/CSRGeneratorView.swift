@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct CSRGeneratorView: View {
     @Bindable var model: CSRGeneratorModel
@@ -27,20 +26,12 @@ struct CSRGeneratorView: View {
         }
         .navigationTitle("Create CSR")
         .fileExporter(
-            isPresented: $model.showsCSRExporter,
-            document: model.csrExportDocument,
-            contentType: model.csrExportType,
-            defaultFilename: model.csrExportFilename
+            isPresented: $model.showsExporter,
+            document: model.exportDocument,
+            contentType: .data,
+            defaultFilename: model.exportFilename
         ) { result in
-            model.markCSRExported(result)
-        }
-        .fileExporter(
-            isPresented: $model.showsKeyExporter,
-            document: model.keyExportDocument,
-            contentType: model.keyExportType,
-            defaultFilename: model.keyExportFilename
-        ) { result in
-            model.markPrivateKeyExported(result)
+            model.finishExport(result)
         }
         .confirmationDialog(
             "The private key has not been saved",
@@ -179,10 +170,10 @@ struct CSRGeneratorView: View {
                         model.copyCSR()
                     }
                     Button("Save CSR…") {
-                        model.showsCSRExporter = true
+                        model.beginCSRExport()
                     }
                     Button("Save Private Key…") {
-                        model.showsKeyExporter = true
+                        model.beginPrivateKeyExport()
                     }
                 }
 
