@@ -42,7 +42,7 @@ enum CSRGenerator {
             }
         }
         if !normalized.emailAddress.isEmpty {
-            guard isValidEmailAddress(normalized.emailAddress) else {
+            guard SANParser.isValidEmailAddress(normalized.emailAddress) else {
                 throw CSRGeneratorError.invalidEmailAddress(normalized.emailAddress)
             }
         }
@@ -153,6 +153,8 @@ enum CSRGenerator {
                     return .dnsName(san.value)
                 case .ipv4, .ipv6:
                     return .ipAddress(ASN1OctetString(contentBytes: ArraySlice(san.addressBytes)))
+                case .email:
+                    return .rfc822Name(san.value)
                 }
             }
             let extensions = try Certificate.Extensions {
@@ -242,14 +244,4 @@ enum CSRGenerator {
         }
     }
 
-    private static func isValidEmailAddress(_ value: String) -> Bool {
-        guard !value.contains(where: \.isWhitespace) else { return false }
-        let parts = value.split(separator: "@", omittingEmptySubsequences: false)
-        guard parts.count == 2 else { return false }
-        let local = parts[0]
-        let domain = parts[1]
-        guard !local.isEmpty, !domain.isEmpty, domain.contains(".") else { return false }
-        guard !domain.hasPrefix("."), !domain.hasSuffix("."), !domain.contains("..") else { return false }
-        return SANParser.isValidDNSName(String(domain))
-    }
 }

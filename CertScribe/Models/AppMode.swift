@@ -1,10 +1,11 @@
 import Foundation
 
-/// Top-level tools in the main window. Test Cert lands in a later PR.
+/// Top-level tools in the main window.
 enum AppMode: String, CaseIterable, Identifiable, Sendable {
     case inspect
     case createCSR
     case convert
+    case testCert
 
     var id: String { rawValue }
 
@@ -16,6 +17,8 @@ enum AppMode: String, CaseIterable, Identifiable, Sendable {
             return "Create CSR"
         case .convert:
             return "Convert"
+        case .testCert:
+            return "Test Cert"
         }
     }
 }
