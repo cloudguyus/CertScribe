@@ -34,6 +34,7 @@ struct ConverterView: View {
             .padding(24)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .padding(.bottom, 12)
         }
         .navigationTitle("Convert")
         .fileImporter(
@@ -177,19 +178,29 @@ struct ConverterView: View {
     }
 
     private var actionRow: some View {
-        HStack(spacing: 12) {
-            Button("Convert & Save…") {
-                model.convertAndExport()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                convertAndClearButtons
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.canConvert)
-            .keyboardShortcut(.defaultAction)
-
-            Button("Clear") {
-                model.clear()
+            VStack(alignment: .leading, spacing: 8) {
+                convertAndClearButtons
             }
-            .disabled(model.isWorking)
         }
+    }
+
+    @ViewBuilder
+    private var convertAndClearButtons: some View {
+        Button("Convert & Save…") {
+            model.convertAndExport()
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!model.canConvert)
+        .keyboardShortcut(.defaultAction)
+
+        Button("Clear") {
+            model.clear()
+        }
+        .disabled(model.isWorking)
     }
 
     private func summary(_ input: ConverterInput) -> some View {

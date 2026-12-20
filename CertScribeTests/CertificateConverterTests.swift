@@ -318,11 +318,7 @@ final class CertificateConverterTests: XCTestCase {
     }
 
     private func converterFixture(_ name: String) throws -> Data {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/PKCS")
-            .appendingPathComponent(name)
-        return try Data(contentsOf: url)
+        try PKCSFixtures.data(name)
     }
 
     private func assertPKCS7RoundTrip(_ input: ConverterInput, expected: [Data]) throws {

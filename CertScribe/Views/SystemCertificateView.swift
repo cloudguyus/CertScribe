@@ -1,3 +1,4 @@
+#if os(macOS)
 import Security
 import SecurityInterface
 import SwiftUI
@@ -129,3 +130,4 @@ final class CertificateScrollView: NSScrollView {
         reflectScrolledClipView(contentView)
     }
 }
+#endif

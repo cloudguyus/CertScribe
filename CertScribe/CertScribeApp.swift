@@ -1,12 +1,18 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#endif
 
 @main
 struct CertScribeApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
     @State private var model = InspectorModel.shared
 
     var body: some Scene {
+        #if os(macOS)
         WindowGroup {
             ContentView(model: model)
                 .background(WindowMinimumSize(size: NSSize(width: 980, height: 740)))
@@ -40,9 +46,23 @@ struct CertScribeApp: App {
         }
         .defaultSize(width: 680, height: 520)
         .defaultPosition(.center)
+        #else
+        WindowGroup {
+            ContentView(model: model)
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Open…") {
+                    InspectorModel.shared.openPanel()
+                }
+                .keyboardShortcut("o")
+            }
+        }
+        #endif
     }
 }
 
+#if os(macOS)
 private struct OpenWindowButton: View {
     let title: String
     let id: String
@@ -119,3 +139,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         InspectorModel.shared.load(url: url)
     }
 }
+#endif

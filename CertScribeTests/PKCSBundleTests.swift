@@ -35,12 +35,23 @@ final class PKCSBundleTests: XCTestCase {
     }
 
     func testEmptyPasswordPKCS12() throws {
+        let data = try PKCSFixtures.data("leaf-empty-password.p12")
+        #if os(macOS)
+        // macOS SecPKCS12Import accepts the zero-length blank password.
         let loaded = try open("leaf-empty-password.p12", password: "")
         XCTAssertEqual(try names(loaded), [leaf])
         XCTAssertEqual(loaded.first?.privateKey?.description, "RSA 2048-bit")
         try assertNoSecret(in: loaded)
+        #elseif os(iOS)
+        // iPadOS SecPKCS12Import does not open this zero-length blank-password encoding.
+        XCTAssertThrowsError(try CertificateLoader.load(data: data, fileName: "leaf-empty-password.p12", password: "")) { error in
+            XCTAssertEqual(error as? CertificateLoadError, .pkcs12BlankPasswordEncoding)
+            XCTAssertTrue(error.localizedDescription.contains("blank-password"))
+            XCTAssertFalse(error.localizedDescription.contains("corrupt"))
+            XCTAssertFalse(error.localizedDescription.contains(password))
+        }
+        #endif
 
-        let data = try PKCSFixtures.data("leaf-empty-password.p12")
         XCTAssertThrowsError(try CertificateLoader.load(data: data, fileName: "leaf-empty-password.p12", password: password)) { error in
             XCTAssertEqual(error as? CertificateLoadError, .pkcs12WrongPassword)
         }
@@ -49,12 +60,21 @@ final class PKCSBundleTests: XCTestCase {
     func testOpenSSL3SplitBlankPasswordIsNotReportedAsCorrupt() throws {
         let name = "leaf-empty-password-openssl3.p12"
         let data = try PKCSFixtures.data(name)
+        #if os(macOS)
+        // macOS does not open OpenSSL 3's split blank-password encoding.
         XCTAssertThrowsError(try CertificateLoader.load(data: data, fileName: name, password: "")) { error in
             XCTAssertEqual(error as? CertificateLoadError, .pkcs12BlankPasswordEncoding)
             XCTAssertTrue(error.localizedDescription.contains("blank-password"))
             XCTAssertFalse(error.localizedDescription.contains("corrupt"))
             XCTAssertFalse(error.localizedDescription.contains(password))
         }
+        #elseif os(iOS)
+        // iPadOS SecPKCS12Import opens OpenSSL 3's unmodified blank-password export.
+        let loaded = try CertificateLoader.load(data: data, fileName: name, password: "")
+        XCTAssertEqual(try names(loaded), [leaf])
+        XCTAssertEqual(loaded.first?.privateKey?.description, "RSA 2048-bit")
+        try assertNoSecret(in: loaded)
+        #endif
         XCTAssertThrowsError(try CertificateLoader.load(data: data, fileName: name, password: password)) { error in
             XCTAssertEqual(error as? CertificateLoadError, .pkcs12WrongPassword)
         }

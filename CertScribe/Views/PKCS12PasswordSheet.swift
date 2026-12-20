@@ -37,7 +37,11 @@ struct PKCS12PasswordSheet: View {
             }
         }
         .padding(20)
+        #if os(macOS)
         .frame(width: 440)
+        #else
+        .frame(maxWidth: 440)
+        #endif
         .onAppear { focused = true }
         .interactiveDismissDisabled(true)
     }

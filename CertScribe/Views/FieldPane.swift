@@ -9,16 +9,28 @@ struct FieldPane: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let listWidth = fieldListWidth(available: proxy.size.width)
-            HStack(spacing: 0) {
-                fieldList
-                    .frame(width: listWidth, height: proxy.size.height)
-                Divider()
-                valuePane
-                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-                    .frame(height: proxy.size.height)
+            if proxy.size.width < 520 {
+                VStack(spacing: 0) {
+                    fieldList
+                        .frame(maxWidth: .infinity)
+                        .frame(height: max(160, proxy.size.height * 0.42))
+                    Divider()
+                    valuePane
+                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            } else {
+                let listWidth = fieldListWidth(available: proxy.size.width)
+                HStack(spacing: 0) {
+                    fieldList
+                        .frame(width: listWidth, height: proxy.size.height)
+                    Divider()
+                    valuePane
+                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(height: proxy.size.height)
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -63,6 +63,67 @@ final class InspectorModelTests: XCTestCase {
         assertFailedOpen(model, error: .privateKey)
     }
 
+    func testClearResetsBundleSelectionTrustPromptAndError() async throws {
+        let gate = TrustGate()
+        defer { gate.release() }
+        let model = InspectorModel(evaluateTrust: { @Sendable _, _, _ in
+            await gate.wait()
+            return TrustReport(succeeded: true, message: "late", chain: ["leaf.example"])
+        })
+        let fixture = try OpenFixture()
+        defer { fixture.remove() }
+
+        model.load(url: fixture.certificateURL)
+        await gate.waitUntilEntered()
+        XCTAssertEqual(model.fileName, "good.cer")
+        XCTAssertEqual(model.certificates.count, 1)
+        XCTAssertNotNil(model.selectedID)
+        XCTAssertNotNil(model.selectedFieldID)
+        XCTAssertNil(model.trust)
+        XCTAssertTrue(model.canClear)
+        let generationAfterOpen = model.openGeneration
+
+        model.clear()
+        XCTAssertGreaterThan(model.openGeneration, generationAfterOpen)
+        XCTAssertTrue(model.certificates.isEmpty)
+        XCTAssertNil(model.fileName)
+        XCTAssertNil(model.selectedID)
+        XCTAssertNil(model.selectedFieldID)
+        XCTAssertNil(model.trust)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.showsPasswordPrompt)
+        XCTAssertNil(model.passwordPromptFileName)
+        XCTAssertNil(model.passwordPromptError)
+        XCTAssertFalse(model.canClear)
+
+        gate.release()
+        await model.waitForTrustEvaluation()
+        XCTAssertTrue(model.certificates.isEmpty)
+        XCTAssertNil(model.trust)
+        XCTAssertNil(model.selectedID)
+
+        model.load(url: fixture.pkcs12URL)
+        XCTAssertEqual(model.errorMessage, CertificateLoadError.pkcs12Corrupt.localizedDescription)
+        XCTAssertTrue(model.canClear)
+        model.clear()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertTrue(model.certificates.isEmpty)
+        XCTAssertFalse(model.canClear)
+
+        model.load(url: PKCSFixtures.url("leaf-aes256.p12"))
+        XCTAssertTrue(model.showsPasswordPrompt)
+        XCTAssertEqual(model.passwordPromptFileName, "leaf-aes256.p12")
+        XCTAssertTrue(model.canClear)
+        model.clear()
+        XCTAssertFalse(model.showsPasswordPrompt)
+        XCTAssertNil(model.passwordPromptFileName)
+        XCTAssertNil(model.passwordPromptError)
+        XCTAssertTrue(model.certificates.isEmpty)
+        XCTAssertNil(model.fileName)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.canClear)
+    }
+
     private func assertFailedOpen(
         _ model: InspectorModel,
         error: CertificateLoadError,

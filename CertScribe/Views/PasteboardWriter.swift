@@ -1,18 +1,18 @@
 import Foundation
 
-#if canImport(AppKit)
+#if os(macOS)
 import AppKit
-#elseif canImport(UIKit)
+#elseif os(iOS)
 import UIKit
 #endif
 
 enum PasteboardWriter {
     static func copy(_ text: String) {
-        #if canImport(AppKit)
+        #if os(macOS)
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
-        #elseif canImport(UIKit)
+        #elseif os(iOS)
         UIPasteboard.general.string = text
         #endif
     }

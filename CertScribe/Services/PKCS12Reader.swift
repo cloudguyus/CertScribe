@@ -5,6 +5,7 @@ import Security
 import SwiftASN1
 
 /// Imports a PKCS#12 bundle without putting the key or the password in the keychain.
+/// macOS and iPadOS both use `SecPKCS12Import` with `kSecImportToMemoryOnly`.
 enum PKCS12Reader {
     private static let maxMACIterations = 5_000_000
 
