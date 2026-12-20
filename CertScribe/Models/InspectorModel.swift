@@ -25,6 +25,8 @@ final class InspectorModel {
     var fetchIntermediates = false
     var selectedID: Int?
     var selectedFieldID: String?
+    /// Bumped whenever a file is opened so the window can return to Inspect.
+    private(set) var openGeneration = 0
 
     private var trustGeneration = 0
     private var trustEvaluationTask: Task<Void, Never>?
@@ -67,6 +69,7 @@ final class InspectorModel {
     }
 
     func load(url: URL) {
+        openGeneration += 1
         let accessing = url.startAccessingSecurityScopedResource()
         defer {
             if accessing {
