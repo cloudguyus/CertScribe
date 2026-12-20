@@ -40,6 +40,8 @@ corrupt.
 | `unrelated.crt` | A self-signed certificate that does not chain to the others. |
 | `TEST-ONLY-*.key.pem` | Throwaway PKCS#8 private keys for those certificates. |
 | `leaf-aes256.p12` | Leaf certificate and its private key. AES-256, password `test123`. |
+| `leaf-mac-sha384.p12` | Same leaf. AES-256, password `test123`, MAC digest SHA-384. |
+| `leaf-mac-sha512.p12` | Same leaf. AES-256, password `test123`, MAC digest SHA-512. |
 | `leaf-empty-password.p12` | Same leaf. AES-256, blank password, MAC rewritten to the zero-length form macOS imports. |
 | `leaf-empty-password-openssl3.p12` | Same leaf before that rewrite. OpenSSL's split blank-password encoding. |
 | `leaf-legacy-rc2-3des.p12` | Same leaf. Legacy RC2 (certificates) and 3DES (private key), password `test123`. |

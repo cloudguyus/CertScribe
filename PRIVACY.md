@@ -1,8 +1,8 @@
 # CertScribe Privacy Policy
 
-Last updated: 19 December 2026
+Last updated: 20 December 2026
 
-CertScribe is a native macOS app for inspecting X.509 certificates. This policy describes what the app does with data on your Mac.
+CertScribe is a native macOS app for inspecting, requesting, and converting X.509 certificates. This policy describes what the app does with data on your Mac.
 
 ## Data collection
 
@@ -16,7 +16,9 @@ The app has:
 - no tracking
 - no crash-reporting service operated by the publisher
 
-Certificate files you open stay on your Mac. CertScribe reads them into memory for the current session so it can show the certificate, chain, and trust result. It does not import certificates or private keys into Keychain.
+Certificate files you open stay on your Mac. CertScribe reads them into memory for the current session so it can show the certificate, chain, and trust result, create a CSR, or convert a certificate format. It does not import certificates or private keys into Keychain.
+
+When you convert a file, private keys and PKCS#12 passphrases stay in memory for that conversion. They are not logged or written to disk unless you explicitly export a PKCS#8 private key or save a converted file. Certificate-only exports never include a private key.
 
 ## Network use
 
@@ -28,7 +30,7 @@ When **Fetch intermediates** is off, trust evaluation uses the certificates in t
 
 ## Files and permissions
 
-CertScribe is sandboxed. It reads a certificate file only after you open it, drop it on the window, or ask Finder to open it with CertScribe. Saving a CSR or private key writes only to the location you choose in the save panel.
+CertScribe is sandboxed. It reads a certificate or key file only after you open it, drop it on the window, or ask Finder to open it with CertScribe. Saving a CSR, converted certificate, PKCS#12 bundle, or private key writes only to the location you choose in the save panel.
 
 The sidebar divider position may be remembered in the app's own preferences on this Mac. That preference stays on the device and is not sent anywhere.
 

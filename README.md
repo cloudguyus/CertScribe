@@ -4,11 +4,12 @@ CertScribe is a native macOS X.509 certificate viewer and inspector. Open a `.ce
 
 The official build is the one published from [github.com/cloudguyus/CertScribe](https://github.com/cloudguyus/CertScribe).
 
-Upcoming work includes generating certificate signing requests (CSRs) and creating self-signed or testing certificates.
+Create CSR builds a PKCS#10 request and an in-memory private key. Convert rewrites certificates among PEM, DER, PKCS#7, and PKCS#12. Upcoming work includes creating self-signed or testing certificates.
 
 ## What you can do
 
 - Drop a certificate on the window, or use Open. macOS can also open a certificate file with CertScribe.
+- **Convert** reads PEM, DER, PKCS#7, or PKCS#12 and writes PEM, DER, PKCS#7, or a new PKCS#12 file. A PKCS#12 password or export passphrase stays in memory and is discarded. Certificate export never includes a private key. Exporting a PKCS#8 private key is a separate action.
 - PKCS#12 (`.p12`, `.pfx`) opens after a password prompt. Leave the password blank when the file has none. An OpenSSL 3 export with a blank password is the exception under What it refuses. Every certificate in the bundle is listed, leaf first. When a private key is present, CertScribe shows its type and size only. The password and the key bytes are discarded after import and are not added to Keychain. A Keychain export that uses RC2 or 3DES opens when this version of macOS can decrypt it.
 - PKCS#7 (`.p7b`, `.p7c`) opens a certs-only bundle in DER or PEM (`-----BEGIN PKCS7-----`). Certificates are ordered leaf to root when they chain, and a certificate that does not chain is marked.
 - The header shows the subject, issuer, serial number, and the not-before and not-after dates, with a trust badge beside the name.
