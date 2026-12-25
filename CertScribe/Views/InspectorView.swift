@@ -284,11 +284,21 @@ struct InspectorView: View {
             .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         } else if model.selectedCertificate != nil {
             #if os(macOS)
-            if let der = model.selectedCertificate?.der {
+            if let der = model.selectedCertificate?.der, model.canShowSystemCertificateView {
                 SystemCertificateView(der: der)
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             } else {
-                FieldPane(model: model)
+                VStack(spacing: 0) {
+                    if model.selectedCertificate != nil, !model.canShowSystemCertificateView {
+                        Text("The macOS certificate panel cannot display this certificate. The field list is shown instead.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 10)
+                    }
+                    FieldPane(model: model)
+                }
             }
             #else
             FieldPane(model: model)

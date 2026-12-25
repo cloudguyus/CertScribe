@@ -588,7 +588,9 @@ enum PKCS12Codec {
             else {
                 throw CertificateConverterError.malformed("This PKCS#12 file contains an unreadable certificate.")
             }
-            _ = try Certificate(derEncoded: der)
+            guard CertificateDERInspector.looksLikeCertificate(Data(der)) else {
+                throw CertificateConverterError.malformed("This PKCS#12 file contains an unreadable certificate.")
+            }
             return [.certificate(Data(der), localKeyID: attributes.localKeyID)]
         }
         if oid == oidValue(pkcs8ShroudedKeyBag) {
@@ -682,14 +684,24 @@ extension PKCS12Codec {
         // Unencrypted PKCS#8 PrivateKeyInfo is a SEQUENCE of version, algorithm, key.
         let parts = DERCoding.children(of: node)
         if parts.count >= 3, parts[0].identifier == .integer, parts[2].identifier == .octetString {
-            _ = try Certificate.PrivateKey(derBytes: [UInt8](encoded))
+            try validatePKCS8(encoded)
             return encoded
         }
         guard parts.count >= 2, let ciphertext = DERCoding.octetBytes(parts[1]) else {
             throw CertificateConverterError.privateKeyUnreadable
         }
         let pkcs8 = try decrypt(algorithm: parts[0], ciphertext: ciphertext, password: password, macMatched: macMatched)
-        _ = try Certificate.PrivateKey(derBytes: pkcs8)
+        try validatePKCS8(Data(pkcs8))
         return Data(pkcs8)
+    }
+
+    private static func validatePKCS8(_ der: Data) throws {
+        if (try? Certificate.PrivateKey(derBytes: [UInt8](der))) != nil {
+            return
+        }
+        if CertificateDERInspector.pkcs8AlgorithmOID(in: der) != nil {
+            return
+        }
+        throw CertificateConverterError.privateKeyUnreadable
     }
 }

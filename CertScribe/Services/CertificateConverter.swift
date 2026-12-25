@@ -72,6 +72,9 @@ enum CertificateConverter {
                 throw CertificateConverterError.passphraseRequired
             }
             try validateKeyMatch(privateKey: keyData.privateKey, certificateDER: certificates[0])
+            if PQCAlgorithm.isMLDSAKey(pkcs8: keyData.pkcs8DER) {
+                throw CertificateConverterError.pkcs12UnsupportedForMLDSA
+            }
             let p12 = try PKCS12Codec.build(
                 certificates: certificates,
                 privateKeyPKCS8: keyData.pkcs8DER,
@@ -162,21 +165,24 @@ enum CertificateConverter {
     ) throws -> ConverterInput {
         let ordered = (try? CertificateChainOrder.order(ders).map(\.der)) ?? ders
         guard let leafDER = ordered.first else { throw CertificateConverterError.notACertificate }
-        let leaf = try Certificate(derEncoded: [UInt8](leafDER))
+        let leafFields = try CertificateDERInspector.parse(leafDER)
+        let leafCertificate = try? Certificate(derEncoded: [UInt8](leafDER))
         let key = privateKey
         if let key, let parsed = try? Certificate.PrivateKey(derBytes: [UInt8](key)),
-           parsed.publicKey != leaf.publicKey,
+           let leafCertificate,
+           parsed.publicKey != leafCertificate.publicKey,
            let match = ordered.first(where: { der in
                (try? Certificate(derEncoded: [UInt8](der)))?.publicKey == parsed.publicKey
            }) {
             var rotated = ordered.filter { $0 != match }
             rotated.insert(match, at: 0)
+            let matchFields = (try? CertificateDERInspector.parse(match)) ?? leafFields
             return ConverterInput(
                 format: format,
                 fileName: fileName,
                 certificateDERs: rotated,
-                leafSubject: String(describing: (try? Certificate(derEncoded: [UInt8](match)))?.subject ?? leaf.subject),
-                leafCommonName: commonName(of: (try? Certificate(derEncoded: [UInt8](match))) ?? leaf),
+                leafSubject: String(describing: matchFields.subject),
+                leafCommonName: CertificateDERInspector.commonName(of: matchFields.subject),
                 chainCount: max(0, rotated.count - 1),
                 hasPrivateKey: true,
                 privateKeyPKCS8: key,
@@ -187,8 +193,8 @@ enum CertificateConverter {
             format: format,
             fileName: fileName,
             certificateDERs: ordered,
-            leafSubject: String(describing: leaf.subject),
-            leafCommonName: commonName(of: leaf),
+            leafSubject: String(describing: leafFields.subject),
+            leafCommonName: CertificateDERInspector.commonName(of: leafFields.subject),
             chainCount: max(0, ordered.count - 1),
             hasPrivateKey: key != nil,
             privateKeyPKCS8: key,
@@ -235,16 +241,17 @@ enum CertificateConverter {
     }
 
     private static func isCertificate(_ data: Data) -> Bool {
-        (try? Certificate(derEncoded: [UInt8](data))) != nil
+        CertificateDERInspector.looksLikeCertificate(data)
     }
 
     private static func validatedCertificate(_ data: Data) throws -> Data {
-        do {
-            _ = try Certificate(derEncoded: [UInt8](data))
+        if (try? Certificate(derEncoded: [UInt8](data))) != nil {
             return data
-        } catch {
-            throw CertificateConverterError.notACertificate
         }
+        if CertificateDERInspector.looksLikeCertificate(data) {
+            return data
+        }
+        throw CertificateConverterError.notACertificate
     }
 
     private static func leadingCertificateDER(_ data: Data) throws -> Data {

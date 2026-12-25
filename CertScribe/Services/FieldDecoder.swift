@@ -4,13 +4,19 @@ import X509
 
 enum FieldDecoder {
     static func decode(der: Data, index: Int) throws -> ParsedCertificate {
-        let certificate: Certificate
-        do {
-            certificate = try Certificate(derEncoded: Array(der))
-        } catch {
+        if let certificate = try? Certificate(derEncoded: Array(der)) {
+            return parsedCertificate(from: certificate, der: der, index: index)
+        }
+        // ML-DSA-44, SLH-DSA, ML-KEM, composite keys, and ML-DSA-65/87 on
+        // macOS 15 / iPadOS 18 cannot be turned into `Certificate`. The field
+        // list still comes from the DER.
+        guard let fields = try? CertificateDERInspector.parse(der) else {
             throw CertificateLoadError.notACertificate(fileName: "certificate")
         }
+        return parsedCertificate(from: fields, der: der, index: index)
+    }
 
+    private static func parsedCertificate(from certificate: Certificate, der: Data, index: Int) -> ParsedCertificate {
         let summary = CertificateSummary(
             commonName: commonName(of: certificate.subject),
             subject: String(describing: certificate.subject),
@@ -21,16 +27,91 @@ enum FieldDecoder {
         )
 
         let sections = [
-            certificateSection(certificate),
+            certificateSection(certificate, der: der),
             nameSection(id: "issuer", title: "Issuer", name: certificate.issuer),
             nameSection(id: "subject", title: "Subject", name: certificate.subject),
-            validitySection(certificate),
-            publicKeySection(certificate),
-            extensionsSection(certificate),
-            signatureSection(certificate),
+            validitySection(notBefore: certificate.notValidBefore, notAfter: certificate.notValidAfter),
+            publicKeySection(certificate, der: der),
+            extensionsSection(certificate.extensions),
+            signatureSection(
+                bytes: certificate.signature.rawRepresentation,
+                algorithm: signatureAlgorithmText(certificate.signatureAlgorithm, der: der)
+            ),
             pemSection(der),
         ]
 
+        return ParsedCertificate(
+            id: index,
+            der: der,
+            summary: summary,
+            sections: sections,
+            privateKey: nil,
+            unchained: false
+        )
+    }
+
+    private static func parsedCertificate(
+        from fields: CertificateDERInspector.CertificateFields,
+        der: Data,
+        index: Int
+    ) -> ParsedCertificate {
+        let summary = CertificateSummary(
+            commonName: commonName(of: fields.subject),
+            subject: String(describing: fields.subject),
+            issuer: String(describing: fields.issuer),
+            serialHex: HexEncoding.string(from: fields.serialBytes, bytesPerLine: 32),
+            notBefore: fields.notBefore,
+            notAfter: fields.notAfter
+        )
+        let signatureLabel = PQCAlgorithm.signatureLabel(oid: fields.signatureAlgorithmOID)
+        let sections = [
+            FieldSection(
+                id: "certificate",
+                title: "Certificate",
+                rows: [
+                    FieldRow(id: "certificate.version", title: "Version", value: "\(fields.version)", subtitle: nil),
+                    FieldRow(
+                        id: "certificate.serial",
+                        title: "Serial Number",
+                        value: HexEncoding.string(from: fields.serialBytes, bytesPerLine: 32),
+                        subtitle: nil
+                    ),
+                    FieldRow(
+                        id: "certificate.signatureAlgorithm",
+                        title: "Signature Algorithm",
+                        value: signatureLabel,
+                        subtitle: PQCAlgorithm.dotted(fields.signatureAlgorithmOID)
+                    ),
+                ]
+            ),
+            nameSection(id: "issuer", title: "Issuer", name: fields.issuer),
+            nameSection(id: "subject", title: "Subject", name: fields.subject),
+            validitySection(notBefore: fields.notBefore, notAfter: fields.notAfter),
+            FieldSection(
+                id: "publicKey",
+                title: "Public Key",
+                rows: [
+                    FieldRow(
+                        id: "publicKey.algorithm",
+                        title: "Algorithm",
+                        value: PQCAlgorithm.publicKeyLabel(
+                            oid: fields.publicKeyAlgorithmOID,
+                            fallback: PQCAlgorithm.dotted(fields.publicKeyAlgorithmOID)
+                        ),
+                        subtitle: PQCAlgorithm.dotted(fields.publicKeyAlgorithmOID)
+                    ),
+                    FieldRow(
+                        id: "publicKey.bytes",
+                        title: "Subject Public Key",
+                        value: HexEncoding.string(from: fields.publicKeyBytes),
+                        subtitle: nil
+                    ),
+                ]
+            ),
+            extensionsSection(fields.extensions),
+            signatureSection(bytes: ArraySlice(fields.signatureBytes), algorithm: signatureLabel),
+            pemSection(der),
+        ]
         return ParsedCertificate(
             id: index,
             der: der,
@@ -109,7 +190,7 @@ enum FieldDecoder {
         )
     }
 
-    private static func certificateSection(_ certificate: Certificate) -> FieldSection {
+    private static func certificateSection(_ certificate: Certificate, der: Data) -> FieldSection {
         FieldSection(
             id: "certificate",
             title: "Certificate",
@@ -124,8 +205,8 @@ enum FieldDecoder {
                 FieldRow(
                     id: "certificate.signatureAlgorithm",
                     title: "Signature Algorithm",
-                    value: signatureAlgorithmText(certificate.signatureAlgorithm),
-                    subtitle: nil
+                    value: signatureAlgorithmText(certificate.signatureAlgorithm, der: der),
+                    subtitle: CertificateDERInspector.signatureAlgorithmOID(in: der).map(PQCAlgorithm.dotted)
                 ),
             ]
         )
@@ -152,23 +233,31 @@ enum FieldDecoder {
         return FieldSection(id: id, title: title, rows: rows)
     }
 
-    private static func validitySection(_ certificate: Certificate) -> FieldSection {
+    private static func validitySection(notBefore: Date, notAfter: Date) -> FieldSection {
         FieldSection(
             id: "validity",
             title: "Validity",
             rows: [
-                FieldRow(id: "validity.notBefore", title: "Not Before", value: dateText(certificate.notValidBefore), subtitle: nil),
-                FieldRow(id: "validity.notAfter", title: "Not After", value: dateText(certificate.notValidAfter), subtitle: nil),
+                FieldRow(id: "validity.notBefore", title: "Not Before", value: dateText(notBefore), subtitle: nil),
+                FieldRow(id: "validity.notAfter", title: "Not After", value: dateText(notAfter), subtitle: nil),
             ]
         )
     }
 
-    private static func publicKeySection(_ certificate: Certificate) -> FieldSection {
-        FieldSection(
+    private static func publicKeySection(_ certificate: Certificate, der: Data) -> FieldSection {
+        let oid = CertificateDERInspector.publicKeyAlgorithmOID(in: der)
+        let fallback = publicKeyText(certificate.publicKey)
+        let label = oid.map { PQCAlgorithm.publicKeyLabel(oid: $0, fallback: fallback) } ?? fallback
+        return FieldSection(
             id: "publicKey",
             title: "Public Key",
             rows: [
-                FieldRow(id: "publicKey.algorithm", title: "Algorithm", value: publicKeyText(certificate.publicKey), subtitle: nil),
+                FieldRow(
+                    id: "publicKey.algorithm",
+                    title: "Algorithm",
+                    value: label,
+                    subtitle: oid.map(PQCAlgorithm.dotted)
+                ),
                 FieldRow(
                     id: "publicKey.bytes",
                     title: "Subject Public Key",
@@ -179,8 +268,8 @@ enum FieldDecoder {
         )
     }
 
-    private static func extensionsSection(_ certificate: Certificate) -> FieldSection {
-        let rows = certificate.extensions.enumerated().map { offset, ext in
+    private static func extensionsSection(_ extensions: Certificate.Extensions) -> FieldSection {
+        let rows = extensions.enumerated().map { offset, ext in
             FieldRow(
                 id: "extension.\(offset)",
                 title: extensionTitle(ext),
@@ -191,7 +280,7 @@ enum FieldDecoder {
         return FieldSection(id: "extensions", title: "Extensions", rows: rows)
     }
 
-    private static func signatureSection(_ certificate: Certificate) -> FieldSection {
+    private static func signatureSection(bytes: some Sequence<UInt8>, algorithm: String) -> FieldSection {
         FieldSection(
             id: "signature",
             title: "Signature",
@@ -199,8 +288,8 @@ enum FieldDecoder {
                 FieldRow(
                     id: "signature.bytes",
                     title: "Signature Value",
-                    value: HexEncoding.string(from: certificate.signature.rawRepresentation),
-                    subtitle: signatureAlgorithmText(certificate.signatureAlgorithm)
+                    value: HexEncoding.string(from: bytes),
+                    subtitle: algorithm
                 ),
             ]
         )
@@ -408,7 +497,13 @@ enum FieldDecoder {
         return description
     }
 
-    private static func signatureAlgorithmText(_ algorithm: Certificate.SignatureAlgorithm) -> String {
+    private static func signatureAlgorithmText(_ algorithm: Certificate.SignatureAlgorithm, der: Data) -> String {
+        if let oid = CertificateDERInspector.signatureAlgorithmOID(in: der) {
+            let labeled = PQCAlgorithm.signatureLabel(oid: oid)
+            if labeled != PQCAlgorithm.dotted(oid) {
+                return labeled
+            }
+        }
         switch algorithm {
         case .ecdsaWithSHA256:
             return "ECDSA with SHA-256"
@@ -426,7 +521,14 @@ enum FieldDecoder {
             return "RSA with SHA-512"
         case .ed25519:
             return "Ed25519"
+        case .mldsa65:
+            return "ML-DSA-65"
+        case .mldsa87:
+            return "ML-DSA-87"
         default:
+            if let oid = CertificateDERInspector.signatureAlgorithmOID(in: der) {
+                return PQCAlgorithm.signatureLabel(oid: oid)
+            }
             return String(describing: algorithm)
         }
     }
@@ -441,6 +543,10 @@ enum FieldDecoder {
             return "ECDSA P-521"
         case "Ed25519.PublicKey":
             return "Ed25519"
+        case "MLDSA65.PublicKey":
+            return "ML-DSA-65"
+        case "MLDSA87.PublicKey":
+            return "ML-DSA-87"
         default:
             if key.description.hasPrefix("RSA") {
                 let digits = key.description.dropFirst(3).prefix(while: \.isNumber)

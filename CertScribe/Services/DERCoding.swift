@@ -1,5 +1,10 @@
 import Foundation
 import SwiftASN1
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 /// Minimal DER helpers for PKCS#7 and PKCS#12. Conversion stays in-process and
 /// does not depend on AppKit, UIKit, or Security.

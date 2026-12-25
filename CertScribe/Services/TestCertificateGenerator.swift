@@ -49,6 +49,12 @@ enum TestCertificateGenerator {
             }
         }
 
+        guard normalized.keyAlgorithm.isAvailableOnThisOS else {
+            throw TestCertificateGeneratorError.algorithmUnavailable(
+                "\(normalized.keyAlgorithm.displayName) \(CSRKeyAlgorithm.mldsaAvailabilityNote)."
+            )
+        }
+
         do {
             _ = try SANParser.parse(normalized.subjectAlternativeNames)
         } catch let error as CSRGeneratorError {
@@ -67,6 +73,9 @@ enum TestCertificateGenerator {
         confirmation: String,
         options: PKCS12BuildOptions = .default
     ) throws -> Data {
+        guard generated.keyAlgorithm.supportsPKCS12Export else {
+            throw TestCertificateGeneratorError.pkcs12UnsupportedForMLDSA
+        }
         guard !passphrase.isEmpty else {
             throw TestCertificateGeneratorError.passphraseRequired
         }
@@ -388,12 +397,32 @@ enum TestCertificateGenerator {
             case .rsa4096:
                 let key = try _RSA.Signing.PrivateKey(keySize: .bits4096)
                 return try rsaMaterial(key)
+            case .mldsa65:
+                return try mldsa65Material()
+            case .mldsa87:
+                return try mldsa87Material()
             }
         } catch let error as TestCertificateGeneratorError {
             throw error
         } catch {
             throw TestCertificateGeneratorError.generationFailed(error.localizedDescription)
         }
+    }
+
+    private static func mldsa65Material() throws -> KeyMaterial {
+        guard #available(macOS 26, iOS 26, *) else {
+            throw TestCertificateGeneratorError.algorithmUnavailable("ML-DSA-65 \(CSRKeyAlgorithm.mldsaAvailabilityNote).")
+        }
+        let key = try MLDSA65.PrivateKey()
+        return try material(from: Certificate.PrivateKey(key), fallbackPEM: "")
+    }
+
+    private static func mldsa87Material() throws -> KeyMaterial {
+        guard #available(macOS 26, iOS 26, *) else {
+            throw TestCertificateGeneratorError.algorithmUnavailable("ML-DSA-87 \(CSRKeyAlgorithm.mldsaAvailabilityNote).")
+        }
+        let key = try MLDSA87.PrivateKey()
+        return try material(from: Certificate.PrivateKey(key), fallbackPEM: "")
     }
 
     private static func rsaMaterial(_ key: _RSA.Signing.PrivateKey) throws -> KeyMaterial {
@@ -444,6 +473,10 @@ enum TestCertificateGenerator {
             return .ecdsaWithSHA384
         case .rsa2048, .rsa4096:
             return .sha256WithRSAEncryption
+        case .mldsa65:
+            return .mldsa65
+        case .mldsa87:
+            return .mldsa87
         }
     }
 

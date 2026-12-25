@@ -129,11 +129,14 @@ final class TestCertificateModel {
     }
 
     var canGenerate: Bool {
-        !isGenerating && (try? TestCertificateGenerator.validate(request)) != nil
+        !isGenerating
+            && keyAlgorithm.isAvailableOnThisOS
+            && (try? TestCertificateGenerator.validate(request)) != nil
     }
 
     var canExportPKCS12: Bool {
         result != nil
+            && result?.keyAlgorithm.supportsPKCS12Export == true
             && !isGenerating
             && !isExportingPKCS12
             && !pkcs12Passphrase.isEmpty

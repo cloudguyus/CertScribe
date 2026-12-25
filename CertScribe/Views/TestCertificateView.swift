@@ -160,8 +160,14 @@ struct TestCertificateView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("Key Algorithm", selection: $model.keyAlgorithm) {
                     ForEach(CSRKeyAlgorithm.allCases) { algorithm in
-                        Text(algorithm.displayName).tag(algorithm)
+                        Text(algorithm.pickerLabel).tag(algorithm)
                     }
+                }
+                if model.keyAlgorithm.isMLDSA && !model.keyAlgorithm.isAvailableOnThisOS {
+                    Text("ML-DSA key generation \(CSRKeyAlgorithm.mldsaAvailabilityNote). ECDSA and RSA remain available.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Picker("Validity", selection: $model.validityPreset) {
                     ForEach(TestCertificateValidityPreset.allCases) { preset in
@@ -331,18 +337,25 @@ struct TestCertificateView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("PKCS#12")
                 .font(.headline)
-            SecureField("Passphrase", text: $model.pkcs12Passphrase)
-                .textFieldStyle(.roundedBorder)
-            SecureField("Confirm Passphrase", text: $model.pkcs12PassphraseConfirm)
-                .textFieldStyle(.roundedBorder)
-            Text("The PKCS#12 file includes the leaf certificate, the leaf private key, and the root CA certificate when one was generated.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Export PKCS#12…") {
-                model.exportPKCS12()
+            if model.result?.keyAlgorithm.supportsPKCS12Export == false {
+                Text(TestCertificateGeneratorError.pkcs12UnsupportedForMLDSA.localizedDescription)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("The PKCS#12 file includes the leaf certificate, the leaf private key, and the root CA certificate when one was generated.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                SecureField("Passphrase", text: $model.pkcs12Passphrase)
+                    .textFieldStyle(.roundedBorder)
+                SecureField("Confirm Passphrase", text: $model.pkcs12PassphraseConfirm)
+                    .textFieldStyle(.roundedBorder)
+                Button("Export PKCS#12…") {
+                    model.exportPKCS12()
+                }
+                .disabled(!model.canExportPKCS12)
             }
-            .disabled(!model.canExportPKCS12)
             if model.isExportingPKCS12 {
                 ProgressView()
                     .controlSize(.small)
