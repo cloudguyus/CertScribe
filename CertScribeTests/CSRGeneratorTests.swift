@@ -1,13 +1,18 @@
-import CryptoKit
 import Foundation
 import SwiftASN1
 import X509
 import XCTest
 @testable import CertScribe
 
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
+
 final class CSRGeneratorTests: XCTestCase {
     func testAllKeyAlgorithmsProduceVerifiableCSRs() async throws {
-        for algorithm in CSRKeyAlgorithm.allCases {
+        for algorithm in CSRKeyAlgorithm.allCases where algorithm.isAvailableOnThisOS {
             let generated = try await CSRGenerator.generate(
                 CSRRequest(commonName: "algo.example", keyAlgorithm: algorithm)
             )
@@ -30,6 +35,10 @@ final class CSRGeneratorTests: XCTestCase {
                 XCTAssertNotNil(P384.Signing.PublicKey(csr.publicKey))
             case .rsa2048, .rsa4096:
                 XCTAssertEqual(csr.signatureAlgorithm, .sha256WithRSAEncryption)
+            case .mldsa65:
+                XCTAssertEqual(csr.signatureAlgorithm, .mldsa65)
+            case .mldsa87:
+                XCTAssertEqual(csr.signatureAlgorithm, .mldsa87)
             }
         }
     }
@@ -128,7 +137,7 @@ final class CSRGeneratorTests: XCTestCase {
     }
 
     func testPrivateKeyPKCS8RoundTripMatchesCSR() async throws {
-        for algorithm in CSRKeyAlgorithm.allCases {
+        for algorithm in CSRKeyAlgorithm.allCases where algorithm.isAvailableOnThisOS {
             let generated = try await CSRGenerator.generate(
                 CSRRequest(commonName: "key.example", keyAlgorithm: algorithm)
             )

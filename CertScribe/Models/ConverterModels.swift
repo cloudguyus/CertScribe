@@ -103,6 +103,8 @@ enum CertificateConverterError: Error, Equatable, LocalizedError, Sendable {
     case passphraseMismatch
     case privateKeyExportUnavailable
     case encryptionFailed
+    case unsupportedPrivateKey(String)
+    case pkcs12UnsupportedForMLDSA
 
     var errorDescription: String? {
         switch self {
@@ -114,6 +116,10 @@ enum CertificateConverterError: Error, Equatable, LocalizedError, Sendable {
             return "This file is not a certificate, PKCS#7 bundle, or PKCS#12 bundle."
         case .privateKeyUnreadable:
             return "The private key could not be read. Use PKCS#8, SEC1 EC, or PKCS#1 RSA in PEM or DER."
+        case .unsupportedPrivateKey(let reason):
+            return reason
+        case .pkcs12UnsupportedForMLDSA:
+            return "PKCS#12 export is not available for ML-DSA keys. CertScribe opens PKCS#12 with Apple's importer, which is not verified to import ML-DSA identities. Export PEM, DER, or a PKCS#8 private key instead."
         case .encryptedPrivateKey:
             return "Encrypted private keys are not supported. Decrypt the key and try again."
         case .pkcs12PasswordRequired:

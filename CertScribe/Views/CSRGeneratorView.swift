@@ -100,8 +100,14 @@ struct CSRGeneratorView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("Key Algorithm", selection: $model.keyAlgorithm) {
                     ForEach(CSRKeyAlgorithm.allCases) { algorithm in
-                        Text(algorithm.displayName).tag(algorithm)
+                        Text(algorithm.pickerLabel).tag(algorithm)
                     }
+                }
+                if model.keyAlgorithm.isMLDSA && !model.keyAlgorithm.isAvailableOnThisOS {
+                    Text("ML-DSA key generation \(CSRKeyAlgorithm.mldsaAvailabilityNote). ECDSA and RSA remain available.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Picker("Save CSR As", selection: $model.outputFormat) {
                     ForEach(CSROutputFormat.allCases) { format in

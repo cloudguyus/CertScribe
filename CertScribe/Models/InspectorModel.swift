@@ -3,6 +3,7 @@ import Observation
 
 #if os(macOS)
 import AppKit
+import Security
 import UniformTypeIdentifiers
 #endif
 
@@ -54,6 +55,17 @@ final class InspectorModel {
     var selectedCertificate: ParsedCertificate? {
         guard let selectedID else { return nil }
         return certificates.first { $0.id == selectedID }
+    }
+
+    /// `SFCertificateView` needs `SecCertificateCreateWithData`. Post-quantum
+    /// certificates that Security cannot parse still open in the field list.
+    var canShowSystemCertificateView: Bool {
+        #if os(macOS)
+        guard let der = selectedCertificate?.der else { return false }
+        return SecCertificateCreateWithData(nil, der as CFData) != nil
+        #else
+        return false
+        #endif
     }
 
     var selectedField: FieldRow? {

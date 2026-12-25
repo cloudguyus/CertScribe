@@ -30,8 +30,19 @@ enum PrivateKeyParser {
     }
 
     static func matches(privateKey: Certificate.PrivateKey, certificateDER: Data) throws -> Bool {
-        let certificate = try Certificate(derEncoded: [UInt8](certificateDER))
-        return privateKey.publicKey == certificate.publicKey
+        if let certificate = try? Certificate(derEncoded: [UInt8](certificateDER)) {
+            return privateKey.publicKey == certificate.publicKey
+        }
+        let fields = try CertificateDERInspector.parse(certificateDER)
+        if let oid = CertificateDERInspector.publicKeyAlgorithmOID(in: certificateDER),
+           PQCAlgorithm.isPostQuantum(oid)
+        {
+            throw CertificateConverterError.unsupportedPrivateKey(
+                "This certificate's \(PQCAlgorithm.label(for: oid) ?? "post-quantum") key cannot be matched on this OS."
+            )
+        }
+        _ = fields
+        throw CertificateConverterError.notACertificate
     }
 
     private static func parsePEM(_ data: Data) throws -> ParsedKey {
@@ -61,14 +72,23 @@ enum PrivateKeyParser {
     }
 
     private static func parseDER(_ data: Data) throws -> ParsedKey {
-        if let parsed = try? parsePKCS8(data) {
-            return parsed
+        do {
+            return try parsePKCS8(data)
+        } catch let error as CertificateConverterError {
+            if case .unsupportedPrivateKey = error {
+                throw error
+            }
+        } catch {
+            // Fall through to PKCS#1 and SEC1.
         }
         if let parsed = try? wrapPKCS1(data) {
             return parsed
         }
         if let parsed = try? wrapSEC1(data) {
             return parsed
+        }
+        if let reason = PQCAlgorithm.privateKeyError(forPKCS8: data) {
+            throw CertificateConverterError.unsupportedPrivateKey(reason)
         }
         throw CertificateConverterError.privateKeyUnreadable
     }
@@ -79,6 +99,9 @@ enum PrivateKeyParser {
             let pkcs8 = try normalizePKCS8(original: der, key: key)
             return ParsedKey(privateKey: key, pkcs8DER: pkcs8)
         } catch {
+            if let reason = PQCAlgorithm.privateKeyError(forPKCS8: der) {
+                throw CertificateConverterError.unsupportedPrivateKey(reason)
+            }
             throw CertificateConverterError.privateKeyUnreadable
         }
     }

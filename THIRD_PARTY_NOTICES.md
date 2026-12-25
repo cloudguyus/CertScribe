@@ -4,7 +4,7 @@ CertScribe includes the following open-source packages. Versions are those pinne
 
 | Package | Version | Role |
 | --- | --- | --- |
-| [swift-certificates](https://github.com/apple/swift-certificates) (`X509`) | 1.21.1 | Certificate parsing |
+| [swift-certificates](https://github.com/apple/swift-certificates) (`X509`) | 1.23.1 | Certificate parsing |
 | [swift-asn1](https://github.com/apple/swift-asn1) (`SwiftASN1`) | 1.7.3 | ASN.1 encoding and decoding |
 | [swift-crypto](https://github.com/apple/swift-crypto) (`Crypto`) | 4.5.2 | Cryptographic primitives used by `X509` |
 
@@ -12,13 +12,13 @@ CertScribe includes the following open-source packages. Versions are those pinne
 
 On Apple platforms, `swift-crypto` 4.5.2 uses CryptoKit for the `Crypto` product. The same package also vendors BoringSSL and XKCP (`CXKCP`) for non-Apple platforms. Those notices are included because that source is part of the resolved `swift-crypto` distribution. The vendored BoringSSL tree contains no Gladman AES license file. `swift-crypto` 4.5.2 does vendor Brian Gladman’s `brg_endian.h` in `Sources/CXKCP/FIPS202-opt64/`; that BSD-style notice is reproduced below.
 
-`swift-certificates` 1.21.1 includes UNIX timestamp conversion code derived from musl libc. The musl MIT notice from that source file is reproduced below. Test-only materials mentioned in the upstream NOTICE files (for example Wycheproof vectors, WebPKI test data, and pyca/cryptography test vectors) are not shipped in the CertScribe app.
+`swift-certificates` 1.23.1 includes UNIX timestamp conversion code derived from musl libc. The musl MIT notice from that source file is reproduced below. Test-only materials mentioned in the upstream NOTICE files (for example Wycheproof vectors, WebPKI test data, and pyca/cryptography test vectors) are not shipped in the CertScribe app.
 
 ---
 
 ## Apache License, Version 2.0
 
-Applies to swift-certificates 1.21.1, swift-asn1 1.7.3, swift-crypto 4.5.2, and BoringSSL as vendored by swift-crypto.
+Applies to swift-certificates 1.23.1, swift-asn1 1.7.3, swift-crypto 4.5.2, and BoringSSL as vendored by swift-crypto.
 
 ```
 Apache License
@@ -227,7 +227,7 @@ Apache License
 
 ---
 
-## swift-certificates 1.21.1 NOTICE
+## swift-certificates 1.23.1 NOTICE
 
 ```
 The SwiftCertificates Project

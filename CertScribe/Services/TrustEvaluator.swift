@@ -1,5 +1,7 @@
 import Foundation
 import Security
+import SwiftASN1
+import X509
 
 /// Evaluates certificate trust with Security.framework on macOS and iPadOS.
 enum TrustEvaluator {
@@ -63,9 +65,12 @@ enum TrustEvaluator {
             return TrustReport(succeeded: false, message: "No certificate is selected.", chain: [])
         }
         guard let trust = makeTrust(ders: ders, leafIndex: leafIndex, options: options) else {
+            let pqc = ders.contains { CertificateDERInspector.isPostQuantumCertificate($0) }
             return TrustReport(
                 succeeded: false,
-                message: "The certificate could not be prepared for trust evaluation.",
+                message: pqc
+                    ? "This device's Security framework could not build a trust object for this post-quantum certificate. The field list is still available."
+                    : "The certificate could not be prepared for trust evaluation.",
                 chain: []
             )
         }
@@ -75,6 +80,9 @@ enum TrustEvaluator {
         let message: String
         if succeeded {
             message = "Evaluation succeeded."
+        } else if ders.contains(where: { CertificateDERInspector.isPostQuantumCertificate($0) }) {
+            let detail = error.map { ($0 as Error).localizedDescription } ?? "Evaluation failed."
+            message = "Trust evaluation did not succeed for this post-quantum certificate. \(detail)"
         } else if let error {
             message = (error as Error).localizedDescription
         } else {

@@ -17,7 +17,7 @@ import Security
 final class TestCertificateGeneratorTests: XCTestCase {
     func testSelfSignedLeafAcrossKeyAlgorithmsAndUsageProfiles() async throws {
         let sanText = "leaf.example, 127.0.0.1, 2001:db8::1, admin@example.com"
-        for algorithm in CSRKeyAlgorithm.allCases {
+        for algorithm in CSRKeyAlgorithm.allCases where algorithm.isAvailableOnThisOS {
             for profile in TestCertificateUsageProfile.allCases {
                 let generated = try await TestCertificateGenerator.generate(
                     TestCertificateRequest(
@@ -91,6 +91,12 @@ final class TestCertificateGeneratorTests: XCTestCase {
                     XCTAssertNotNil(P384.Signing.PublicKey(leaf.publicKey))
                 case .rsa2048, .rsa4096:
                     XCTAssertEqual(leaf.signatureAlgorithm, .sha256WithRSAEncryption)
+                case .mldsa65:
+                    XCTAssertEqual(leaf.signatureAlgorithm, .mldsa65)
+                    XCTAssertFalse(keyUsage.keyEncipherment)
+                case .mldsa87:
+                    XCTAssertEqual(leaf.signatureAlgorithm, .mldsa87)
+                    XCTAssertFalse(keyUsage.keyEncipherment)
                 }
             }
         }

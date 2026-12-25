@@ -10,14 +10,14 @@ enum CertificateChainOrder {
     }
 
     static func order(_ ders: [Data]) throws -> [Item] {
-        let parsed: [(der: Data, certificate: Certificate)] = try ders.map { der in
-            let certificate: Certificate
+        let parsed: [(der: Data, fields: CertificateDERInspector.CertificateFields)] = try ders.map { der in
+            let fields: CertificateDERInspector.CertificateFields
             do {
-                certificate = try Certificate(derEncoded: [UInt8](der))
+                fields = try CertificateDERInspector.parse(der)
             } catch {
                 throw CertificateLoadError.notACertificate(fileName: "certificate")
             }
-            return (der, certificate)
+            return (der, fields)
         }
 
         var parent: [Int: Int] = [:]
@@ -63,31 +63,31 @@ enum CertificateChainOrder {
 
     private static func issuerIndex(
         of index: Int,
-        in parsed: [(der: Data, certificate: Certificate)]
+        in parsed: [(der: Data, fields: CertificateDERInspector.CertificateFields)]
     ) -> Int? {
-        let certificate = parsed[index].certificate
+        let issuer = parsed[index].fields.issuer
         let candidates = parsed.indices.filter { candidate in
-            candidate != index && parsed[candidate].certificate.subject == certificate.issuer
+            candidate != index && parsed[candidate].fields.subject == issuer
         }
         if candidates.count <= 1 { return candidates.first }
-        if let authority = authorityKeyIdentifier(certificate) {
-            if let match = candidates.first(where: { subjectKeyIdentifier(parsed[$0].certificate) == authority }) {
+        if let authority = authorityKeyIdentifier(parsed[index].fields.extensions) {
+            if let match = candidates.first(where: { subjectKeyIdentifier(parsed[$0].fields.extensions) == authority }) {
                 return match
             }
         }
         return candidates.first
     }
 
-    private static func subjectKeyIdentifier(_ certificate: Certificate) -> [UInt8]? {
-        for ext in certificate.extensions where ext.oid == .X509ExtensionID.subjectKeyIdentifier {
+    private static func subjectKeyIdentifier(_ extensions: Certificate.Extensions) -> [UInt8]? {
+        for ext in extensions where ext.oid == .X509ExtensionID.subjectKeyIdentifier {
             guard let identifier = try? SubjectKeyIdentifier(ext) else { return nil }
             return Array(identifier.keyIdentifier)
         }
         return nil
     }
 
-    private static func authorityKeyIdentifier(_ certificate: Certificate) -> [UInt8]? {
-        for ext in certificate.extensions where ext.oid == .X509ExtensionID.authorityKeyIdentifier {
+    private static func authorityKeyIdentifier(_ extensions: Certificate.Extensions) -> [UInt8]? {
+        for ext in extensions where ext.oid == .X509ExtensionID.authorityKeyIdentifier {
             return try? AuthorityKeyIdentifier(ext).keyIdentifier.map { Array($0) }
         }
         return nil

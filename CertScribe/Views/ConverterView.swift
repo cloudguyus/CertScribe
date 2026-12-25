@@ -152,7 +152,7 @@ struct ConverterView: View {
                 }
                 dropZone(
                     title: model.privateKeyFileName ?? "Drop a private key",
-                    subtitle: "PKCS#8, SEC1 EC, or PKCS#1 RSA. PEM or DER."
+                    subtitle: "PKCS#8, SEC1 EC, or PKCS#1 RSA. PEM or DER. ML-DSA PKCS#8 is accepted on macOS 26 / iPadOS 26."
                 ) { url in
                     model.loadPrivateKey(url: url)
                 }

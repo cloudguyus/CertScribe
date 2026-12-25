@@ -241,6 +241,8 @@ enum TestCertificateGeneratorError: Error, Equatable, LocalizedError, Sendable {
     case passphraseRequired
     case passphraseMismatch
     case generationFailed(String)
+    case algorithmUnavailable(String)
+    case pkcs12UnsupportedForMLDSA
 
     var errorDescription: String? {
         switch self {
@@ -264,6 +266,10 @@ enum TestCertificateGeneratorError: Error, Equatable, LocalizedError, Sendable {
             return "The PKCS#12 passphrases do not match."
         case .generationFailed(let reason):
             return "Could not generate the test certificate. \(reason)"
+        case .algorithmUnavailable(let reason):
+            return reason
+        case .pkcs12UnsupportedForMLDSA:
+            return "PKCS#12 export is not available for ML-DSA keys. CertScribe opens PKCS#12 with Apple's importer, which is not verified to import ML-DSA identities. Export PEM, DER, or a PKCS#8 private key instead."
         }
     }
 }

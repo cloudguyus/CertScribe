@@ -1,7 +1,12 @@
-import CryptoKit
 import Foundation
 import SwiftASN1
 import X509
+
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 
 enum CertificateFixtures {
     static func leaf(commonName: String = "leaf.example", serial: UInt8 = 1) throws -> Data {

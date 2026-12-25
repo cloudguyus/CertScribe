@@ -47,6 +47,11 @@ enum CSRGenerator {
             }
         }
         _ = try SANParser.parse(normalized.subjectAlternativeNames)
+        guard normalized.keyAlgorithm.isAvailableOnThisOS else {
+            throw CSRGeneratorError.algorithmUnavailable(
+                "\(normalized.keyAlgorithm.displayName) \(CSRKeyAlgorithm.mldsaAvailabilityNote)."
+            )
+        }
         return normalized
     }
 
@@ -196,12 +201,34 @@ enum CSRGenerator {
                     privateKey: Certificate.PrivateKey(key),
                     pkcs8PEM: normalizedPEM(key.pkcs8PEMRepresentation)
                 )
+            case .mldsa65:
+                return try mldsa65Material()
+            case .mldsa87:
+                return try mldsa87Material()
             }
         } catch let error as CSRGeneratorError {
             throw error
         } catch {
             throw CSRGeneratorError.generationFailed(error.localizedDescription)
         }
+    }
+
+    private static func mldsa65Material() throws -> KeyMaterial {
+        guard #available(macOS 26, iOS 26, *) else {
+            throw CSRGeneratorError.algorithmUnavailable("ML-DSA-65 \(CSRKeyAlgorithm.mldsaAvailabilityNote).")
+        }
+        let key = try MLDSA65.PrivateKey()
+        let wrapped = Certificate.PrivateKey(key)
+        return KeyMaterial(privateKey: wrapped, pkcs8PEM: try pkcs8PEM(from: wrapped, fallback: ""))
+    }
+
+    private static func mldsa87Material() throws -> KeyMaterial {
+        guard #available(macOS 26, iOS 26, *) else {
+            throw CSRGeneratorError.algorithmUnavailable("ML-DSA-87 \(CSRKeyAlgorithm.mldsaAvailabilityNote).")
+        }
+        let key = try MLDSA87.PrivateKey()
+        let wrapped = Certificate.PrivateKey(key)
+        return KeyMaterial(privateKey: wrapped, pkcs8PEM: try pkcs8PEM(from: wrapped, fallback: ""))
     }
 
     /// `Certificate.PrivateKey.serializeAsPEM()` writes PKCS#8 for elliptic-curve keys.

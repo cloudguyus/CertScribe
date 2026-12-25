@@ -6,6 +6,8 @@ enum CSRKeyAlgorithm: String, CaseIterable, Identifiable, Sendable {
     case ecdsaP384
     case rsa2048
     case rsa4096
+    case mldsa65
+    case mldsa87
 
     var id: String { rawValue }
 
@@ -19,6 +21,10 @@ enum CSRKeyAlgorithm: String, CaseIterable, Identifiable, Sendable {
             return "RSA 2048"
         case .rsa4096:
             return "RSA 4096"
+        case .mldsa65:
+            return "ML-DSA-65"
+        case .mldsa87:
+            return "ML-DSA-87"
         }
     }
 }
@@ -151,6 +157,7 @@ enum CSRGeneratorError: Error, Equatable, LocalizedError, Sendable {
     case invalidEmailAddress(String)
     case invalidSubjectAlternativeName(String)
     case generationFailed(String)
+    case algorithmUnavailable(String)
 
     var errorDescription: String? {
         switch self {
@@ -164,6 +171,8 @@ enum CSRGeneratorError: Error, Equatable, LocalizedError, Sendable {
             return "Subject Alternative Name “\(value)” is not a valid DNS name, IPv4 address, IPv6 address, or email address."
         case .generationFailed(let reason):
             return "Could not generate the certificate signing request. \(reason)"
+        case .algorithmUnavailable(let reason):
+            return reason
         }
     }
 }

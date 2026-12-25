@@ -63,11 +63,12 @@ enum PKCS7Codec {
     }
 
     private static func validatedCertificate(_ der: Data) throws -> Data {
-        do {
-            _ = try Certificate(derEncoded: [UInt8](der))
+        if (try? Certificate(derEncoded: [UInt8](der))) != nil {
             return der
-        } catch {
-            throw CertificateConverterError.notACertificate
         }
+        if CertificateDERInspector.looksLikeCertificate(der) {
+            return der
+        }
+        throw CertificateConverterError.notACertificate
     }
 }

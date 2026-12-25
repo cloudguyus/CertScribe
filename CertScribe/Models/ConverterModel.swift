@@ -52,7 +52,9 @@ final class ConverterModel {
         guard let input, !input.certificateDERs.isEmpty, !isWorking else { return false }
         if outputFormat.isPKCS12 {
             let hasKey = privateKeyData != nil || input.privateKeyPKCS8 != nil
+            let mldsa = (privateKeyData ?? input.privateKeyPKCS8).map(PQCAlgorithm.isMLDSAKey(pkcs8:)) ?? false
             return hasKey
+                && !mldsa
                 && !exportPassphrase.isEmpty
                 && exportPassphrase == exportPassphraseConfirm
                 && keyMatchMessage == nil
@@ -191,6 +193,10 @@ final class ConverterModel {
     func convertAndExport() {
         guard let input else { return }
         if outputFormat.isPKCS12 {
+            if let key = privateKeyData ?? input.privateKeyPKCS8, PQCAlgorithm.isMLDSAKey(pkcs8: key) {
+                errorMessage = CertificateConverterError.pkcs12UnsupportedForMLDSA.localizedDescription
+                return
+            }
             if exportPassphrase.isEmpty {
                 errorMessage = CertificateConverterError.passphraseRequired.localizedDescription
                 return

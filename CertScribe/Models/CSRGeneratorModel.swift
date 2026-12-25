@@ -79,7 +79,9 @@ final class CSRGeneratorModel {
     }
 
     var canGenerate: Bool {
-        !isGenerating && (try? CSRGenerator.validate(request)) != nil
+        !isGenerating
+            && keyAlgorithm.isAvailableOnThisOS
+            && (try? CSRGenerator.validate(request)) != nil
     }
 
     var unsavedPrivateKey: Bool {

@@ -147,7 +147,7 @@ enum CertificateLoader {
     }
 
     private static func isCertificate(_ data: Data) -> Bool {
-        (try? validatedDER(data, fileName: "certificate")) != nil
+        CertificateDERInspector.looksLikeCertificate(data)
     }
 
     private static func loadPEM(_ text: String, fileName: String) throws -> [LoadedCertificate] {
@@ -247,15 +247,20 @@ enum CertificateLoader {
     }
 
     private static func validatedDER(_ data: Data, fileName: String) throws -> Data {
-        do {
-            _ = try Certificate(derEncoded: Array(data))
-        } catch {
+        let parsedBySwiftCertificates = (try? Certificate(derEncoded: Array(data))) != nil
+        let parsedByDER = CertificateDERInspector.looksLikeCertificate(data)
+        guard parsedBySwiftCertificates || parsedByDER else {
             throw CertificateLoadError.notACertificate(fileName: fileName)
         }
-        guard SecCertificateCreateWithData(nil, data as CFData) != nil else {
-            throw CertificateLoadError.notACertificate(fileName: fileName)
+        // Apple's Security framework may reject a post-quantum certificate even
+        // when the DER is well-formed. Keep the bytes so the field list can open.
+        if SecCertificateCreateWithData(nil, data as CFData) != nil {
+            return data
         }
-        return data
+        if CertificateDERInspector.isPostQuantumCertificate(data) {
+            return data
+        }
+        throw CertificateLoadError.notACertificate(fileName: fileName)
     }
 
     private struct PEMBlock {
